@@ -360,7 +360,7 @@
         h.el(c, 'div', '', h.esc(title), { fontSize: '40px', fontWeight: 700, color: good ? 'var(--ink)' : 'var(--muted)', marginBottom: '6px' });
         const bl = bullets.map(b => {
           const r = h.el(c, 'div', '', '', { display: 'flex', gap: '14px', alignItems: 'flex-start', fontSize: '29px', color: good ? 'var(--ink)' : 'var(--muted)' });
-          h.el(r, 'span', '', good ? '✓' : '✕', { fontWeight: 700, color: good ? 'var(--accent)' : 'var(--muted)' });
+          h.el(r, 'span', '', good ? '✓' : '×', { fontWeight: 700, color: good ? 'var(--accent)' : 'var(--muted)' });
           h.el(r, 'span', '', h.esc(b));
           return r;
         });
@@ -389,7 +389,7 @@
       const area = h.el(root, 'div', 'mg-fill mg-col', '', { justifyContent: 'center', gap: '12px' });
       const hd = h.el(area, 'div', '', '', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' });
       h.el(hd, 'div', 'mg-mono', '✓ PROS', { fontSize: '26px', letterSpacing: '.12em', fontWeight: 700 });
-      h.el(hd, 'div', 'mg-mono mg-muted', '✕ CONS', { fontSize: '26px', letterSpacing: '.12em', fontWeight: 700 });
+      h.el(hd, 'div', 'mg-mono mg-muted', '× CONS', { fontSize: '26px', letterSpacing: '.12em', fontWeight: 700 });
       const data = [
         ['Builds trust before the first call', 'Needs a filming day each month'],
         ['One shoot gives 20+ clips', 'Results take 6 to 8 weeks'],
@@ -404,7 +404,7 @@
           h.el(c, 'span', '', txt);
           return c;
         };
-        return { r, a: cell(pro, '✓', true), b: cell(con, '✕', false), i };
+        return { r, a: cell(pro, '✓', true), b: cell(con, '×', false), i };
       });
       return t => {
         head(t);

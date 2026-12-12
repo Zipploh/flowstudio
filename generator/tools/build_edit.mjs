@@ -60,7 +60,10 @@ if (!fs.existsSync(P('work/talking-head.mp4'))) die('work/talking-head.mp4 is mi
 copy(P('work/talking-head.mp4'), path.join(assets, 'talking-head.mp4'));
 
 // motion library: engine, templates and the stage CSS with fonts swapped for bundled ones
-for (const f of ['js/engine.js', 'graphics/core.js', 'graphics/batch-a.js', 'graphics/batch-b.js']) copy(path.join(ML, f), path.join(assets, 'mg', path.basename(f)));
+// every template file in motion-library/graphics (core.js first), so new batches are picked up
+const MG_FILES = ['core.js', ...fs.readdirSync(path.join(ML, 'graphics')).filter(f => f.endsWith('.js') && f !== 'core.js').sort()];
+copy(path.join(ML, 'js/engine.js'), path.join(assets, 'mg', 'engine.js'));
+for (const f of MG_FILES) copy(path.join(ML, 'graphics', f), path.join(assets, 'mg', f));
 const [fh, fb] = FONTS[theme.fonts] || FONTS.grotesk;
 let css = fs.readFileSync(path.join(ML, 'css/stage.css'), 'utf8')
   .replace(/--font-head:[^;]+;/, `--font-head: '${fh}', sans-serif;`)
@@ -201,9 +204,7 @@ ${els.map(e => '  ' + e).join('\n')}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
 <script src="assets/mg/engine.js"></script>
-<script src="assets/mg/core.js"></script>
-<script src="assets/mg/batch-a.js"></script>
-<script src="assets/mg/batch-b.js"></script>
+${MG_FILES.map(f => `<script src="assets/mg/${f}"></script>`).join('\n')}
 <script>
   const tl = gsap.timeline({ paused: true });
   // Motion-library graphics are pure functions of time: a GSAP tween drives each one's update(t).

@@ -28,6 +28,7 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .apt_install(
         "ffmpeg", "curl", "ca-certificates", "gnupg", "fonts-liberation", "fonts-noto-color-emoji",
+        "fonts-dejavu-core",  # symbols the templates use (✓ × → ▲ ★ ⇆) that Liberation lacks
         # libraries headless Chrome needs
         "libnss3", "libatk1.0-0", "libatk-bridge2.0-0", "libcups2", "libdrm2", "libxkbcommon0",
         "libxcomposite1", "libxdamage1", "libxfixes3", "libxrandr2", "libgbm1", "libasound2",

@@ -384,10 +384,11 @@
         h.el(f, 'div', 'mg-mono', h.esc(kick), { fontSize: '30px', letterSpacing: '.2em', textTransform: 'uppercase', fontWeight: 700, opacity: 0.85 });
         h.el(f, 'div', 'mg-center', icon, { width: 'min(150px, 18cqh)', height: 'min(150px, 18cqh)', borderRadius: '50%', background: iconBg, color: iconFg, border: iconBorder, fontSize: 'min(84px, 10cqh)', fontWeight: 700, lineHeight: 1 });
         const tx = h.el(f, 'div', '', h.esc(text), { fontSize: 'clamp(34px, min(5.4cqw, 8cqh), 84px)', fontWeight: 700, lineHeight: 1.1, maxWidth: '100%' });
+        tx._face = f;
         return tx;
       };
-      const mythTx = face('var(--card-2)', 'var(--muted)', P.mythKicker, '✕', 'transparent', 'var(--muted)', '6px solid var(--muted)', P.mythText, false);
-      face('var(--accent)', 'var(--on-accent)', P.factKicker, '✓', 'var(--on-accent)', 'var(--accent)', '6px solid var(--on-accent)', P.factText, true);
+      const mythTx = face('var(--card-2)', 'var(--muted)', P.mythKicker, '×', 'transparent', 'var(--muted)', '6px solid var(--muted)', P.mythText, false);
+      const factTx = face('var(--accent)', 'var(--on-accent)', P.factKicker, '✓', 'var(--on-accent)', 'var(--accent)', '6px solid var(--on-accent)', P.factText, true);
       return t => {
         head(t);
         h.rise(area, h.p(t, 0.3, 0.5), 30);
@@ -395,6 +396,9 @@
         const k = h.p(t, 2.0, 0.9, 'inOut');
         const wob = t > 1.5 && t < 2.0 ? Math.sin((t - 1.5) * 40) * 2.2 * (1 - (t - 1.5) / 0.5) : 0;
         card.style.transform = `rotateY(${180 * k}deg) rotateZ(${wob}deg)`;
+        // hide the face turned away too (renderers and overlap checks don't all honour backface-visibility)
+        mythTx._face.style.visibility = k < 0.5 ? 'visible' : 'hidden';
+        factTx._face.style.visibility = k >= 0.5 ? 'visible' : 'hidden';
       };
     },
   });

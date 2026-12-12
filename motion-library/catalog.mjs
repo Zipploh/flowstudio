@@ -12,7 +12,8 @@ const dir = path.dirname(fileURLToPath(import.meta.url));
 const ctx = { console, document: { documentElement: { classList: { contains: () => true } } } };
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['js/engine.js', 'graphics/core.js', 'graphics/batch-a.js', 'graphics/batch-b.js', 'graphics/batch-c.js', 'graphics/batch-d.js', 'graphics/batch-e.js']) {
+const graphics = ['core.js', ...fs.readdirSync(path.join(dir, 'graphics')).filter(f => f.endsWith('.js') && f !== 'core.js').sort()];
+for (const f of ['js/engine.js', ...graphics.map(g => 'graphics/' + g)]) {
   vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8'), ctx, { filename: f });
 }
 const onlyProps = process.argv.includes('--props');

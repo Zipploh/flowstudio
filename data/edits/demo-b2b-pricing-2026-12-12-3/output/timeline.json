@@ -18,7 +18,7 @@
       {
         "id": "v1",
         "beat": 2,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 1.933,
         "end": 2.7,
@@ -28,7 +28,7 @@
       {
         "id": "v2",
         "beat": 2,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 2.7,
         "end": 3.933,
@@ -38,7 +38,7 @@
       {
         "id": "v3",
         "beat": 2,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 3.933,
         "end": 4.4,
@@ -58,7 +58,7 @@
       {
         "id": "v5",
         "beat": 4,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 6.633,
         "end": 8.967,
@@ -119,6 +119,37 @@
     "graphics": [
       {
         "id": "g0",
+        "beat": 2,
+        "template": "e11-stacked-words",
+        "layout": "card-top",
+        "start": 1.933,
+        "end": 4.4,
+        "props": {
+          "words": [
+            "Raised prices.",
+            "Client said no.",
+            "You froze."
+          ]
+        }
+      },
+      {
+        "id": "g1",
+        "beat": 4,
+        "template": "c07-myth-fact",
+        "layout": "card-top",
+        "start": 6.633,
+        "end": 8.966,
+        "props": {
+          "title": "Who you ask first",
+          "sub": "",
+          "mythKicker": "Not",
+          "mythText": "The client likeliest to say no",
+          "factKicker": "Start",
+          "factText": "The ones least likely to say no"
+        }
+      },
+      {
+        "id": "g2",
         "beat": 5,
         "template": "c02-versus",
         "layout": "card-top",
@@ -138,7 +169,7 @@
         }
       },
       {
-        "id": "g1",
+        "id": "g3",
         "beat": 6,
         "template": "e03-big-number",
         "layout": "graphic",
@@ -151,7 +182,7 @@
         }
       },
       {
-        "id": "g2",
+        "id": "g4",
         "beat": 7,
         "template": "e06-cta-button",
         "layout": "graphic",
@@ -177,14 +208,6 @@
       },
       {
         "id": "h1",
-        "beat": 2,
-        "text": "Raised prices. Big client: no.",
-        "emphasis": "no",
-        "start": 1.933,
-        "end": 4.4
-      },
-      {
-        "id": "h2",
         "beat": 3,
         "text": "Wrong client first",
         "emphasis": "Wrong",
@@ -192,15 +215,7 @@
         "end": 6.633
       },
       {
-        "id": "h3",
-        "beat": 4,
-        "text": "Your biggest fans first",
-        "emphasis": "fans",
-        "start": 6.633,
-        "end": 8.966
-      },
-      {
-        "id": "h4",
+        "id": "h2",
         "beat": 8,
         "text": "Nobody else was asked",
         "emphasis": "else",

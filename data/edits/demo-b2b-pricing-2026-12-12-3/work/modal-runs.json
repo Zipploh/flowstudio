@@ -82,5 +82,104 @@
         "seconds": 13.3
       }
     ]
+  },
+  {
+    "stage": "render",
+    "seconds": 48.2,
+    "cpu": 8,
+    "memory_gib": 8,
+    "steps": [
+      {
+        "cmd": "node generator/tools/build_edit.mjs data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 0,
+        "seconds": 0.2
+      },
+      {
+        "cmd": "hyperframes check --json",
+        "code": 1,
+        "seconds": 14.1
+      },
+      {
+        "cmd": "hyperframes render --quality looks -o ../output/render.mp4",
+        "code": 1,
+        "seconds": 32.2
+      },
+      {
+        "cmd": "python generator/tools/finish.py data/edits/demo-b2b-pricing-2026-12-12-3 --language en",
+        "code": 1,
+        "seconds": 0.1
+      },
+      {
+        "cmd": "python generator/tools/verify_cut.py data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 1,
+        "seconds": 0.1
+      }
+    ]
+  },
+  {
+    "stage": "render",
+    "seconds": 58.9,
+    "cpu": 8,
+    "memory_gib": 8,
+    "steps": [
+      {
+        "cmd": "node generator/tools/build_edit.mjs data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 0,
+        "seconds": 0.2
+      },
+      {
+        "cmd": "hyperframes check --json",
+        "code": 0,
+        "seconds": 16.7
+      },
+      {
+        "cmd": "hyperframes render --quality looks -o ../output/render.mp4",
+        "code": 0,
+        "seconds": 29.5
+      },
+      {
+        "cmd": "python generator/tools/finish.py data/edits/demo-b2b-pricing-2026-12-12-3 --language en",
+        "code": 1,
+        "seconds": 10.5
+      },
+      {
+        "cmd": "python generator/tools/verify_cut.py data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 1,
+        "seconds": 0.0
+      }
+    ]
+  },
+  {
+    "stage": "render",
+    "seconds": 78.5,
+    "cpu": 8,
+    "memory_gib": 8,
+    "steps": [
+      {
+        "cmd": "node generator/tools/build_edit.mjs data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 0,
+        "seconds": 0.2
+      },
+      {
+        "cmd": "hyperframes check --json",
+        "code": 0,
+        "seconds": 21.6
+      },
+      {
+        "cmd": "hyperframes render --quality looks -o ../output/render.mp4",
+        "code": 0,
+        "seconds": 39.8
+      },
+      {
+        "cmd": "python generator/tools/finish.py data/edits/demo-b2b-pricing-2026-12-12-3 --language en",
+        "code": 1,
+        "seconds": 14.2
+      },
+      {
+        "cmd": "python generator/tools/verify_cut.py data/edits/demo-b2b-pricing-2026-12-12-3",
+        "code": 1,
+        "seconds": 0.1
+      }
+    ]
   }
 ]
