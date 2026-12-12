@@ -83,6 +83,64 @@
     esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     /** type text progressively: returns substring for progress k */
     type(text, k) { return text.slice(0, Math.round(text.length * clamp(k))); },
+
+    /* ---------- camera worlds (after the cinematic-camera idea: one scene larger than the
+     * frame, a keyframed camera travels through it; holds = repeated keys) ----------
+     * const { view, world } = h.world(root, 3000, 1400);   // world in its own px
+     * ...place things in `world` with absolute left/top...
+     * const cam = h.camera(view, world, [ [0, 400,700, 600], [0.8, 400,700, 600], [1.3, 1500,700, 1400], ... ]);
+     * return t => { cam(t); ... }      // key = [time, focusX, focusY, span]
+     * span = how many world px fit across the frame's SHORTER side (small span = close-up), or 'fit' for the whole world, or {w, h} to fit a box of world px (best for end holds: same framing in 16:9 and 9:16). Same keys work
+     * in 16:9 and 9:16; for 9:16 lay the world out top-to-bottom (h.vertical()) so travel follows the frame. */
+    world(root, w, hgt) {
+      const view = h.el(root, 'div', 'mg-view');
+      const world = h.el(view, 'div', 'mg-world', '', { width: w + 'px', height: hgt + 'px' });
+      world._w = w; world._h = hgt;
+      return { view, world };
+    },
+    camera(view, world, keys, e = 'inOut') {
+      keys = keys.slice().sort((a, b) => a[0] - b[0]);
+      return t => {
+        let a = keys[0], b = keys[keys.length - 1];
+        for (let i = 0; i < keys.length - 1; i++) if (t >= keys[i][0] && t <= keys[i + 1][0]) { a = keys[i]; b = keys[i + 1]; break; }
+        if (t < keys[0][0]) b = a; if (t > keys[keys.length - 1][0]) a = b;
+        const k = b[0] > a[0] ? ease[e](clamp((t - a[0]) / (b[0] - a[0]))) : 1;
+        // span 'fit' = the whole world in frame (with a margin)
+        const vw = view.clientWidth || 1, vh = view.clientHeight || 1, m = Math.min(vw, vh);
+        // span: number | 'fit' (whole world) | {w, h} (fit that box of world px, whatever the frame's shape)
+        const box = (bw, bh) => m / (Math.min(vw / bw, vh / bh) * 0.92);
+        const res = v => v === 'fit' ? box(world._w, world._h) : typeof v === 'object' ? box(v.w, v.h) : v;
+        const sa = res(a[3]), sb = res(b[3]);
+        // interpolate zoom in log space so close-up <-> wide feels even
+        const fx = h.lerp(a[1], b[1], k), fy = h.lerp(a[2], b[2], k), span = Math.exp(h.lerp(Math.log(sa), Math.log(sb), k));
+        const sc = m / span; // the view size is fixed by the stage, so measuring it is deterministic
+        world.style.transform = `translate(${vw / 2 - fx * sc}px, ${vh / 2 - fy * sc}px) scale(${sc})`;
+      };
+    },
+    /** arrow cursor (svg), size in px; position it yourself with left/top + h.click(cur,k) for a press */
+    cursor(parent, size = 56) {
+      const c = h.el(parent, 'div', 'mg-cursor', '', { width: size + 'px', height: size + 'px' });
+      c.innerHTML = '<svg viewBox="0 0 24 24" width="100%" height="100%"><path d="M4 2 L4 19 L8.6 14.8 L11.6 21.6 L14.4 20.4 L11.4 13.7 L17.6 13.4 Z" fill="var(--ink)" stroke="var(--card)" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+      return c;
+    },
+    /** press feedback: k 0..1 over a short window -> cursor dips and returns */
+    click(cur, k) { const d = Math.sin(clamp(k) * Math.PI); cur.style.transform = `scale(${1 - 0.18 * d})`; },
+    /** hand-drawn marker stroke BEHIND an inline text span. Put the span in a parent with
+     * position:relative. Returns draw(k): the stroke wipes left->right. Deterministic wobble (seed). */
+    marker(span, seed = 1, colour = 'var(--accent-mid)') {
+      span.style.position = 'relative'; span.style.zIndex = 1; span.style.whiteSpace = 'nowrap';
+      const svg = h.svg(null, 'svg', { viewBox: '0 0 100 20', preserveAspectRatio: 'none' });
+      Object.assign(svg.style, { position: 'absolute', left: '-3%', width: '106%', top: '18%', height: '78%', zIndex: -1, overflow: 'visible' });
+      let r = seed * 9301 % 233280; const rnd = () => (r = (r * 9301 + 49297) % 233280) / 233280;
+      const top = [], bot = [];
+      for (let i = 0; i <= 10; i++) { const x = i * 10; top.push(`${x},${2 + rnd() * 3}`); bot.push(`${x},${17 + rnd() * 3}`); }
+      const d = `M${top.join(' L')} L${bot.reverse().join(' L')} Z`;
+      const clip = 'mk' + seed + Math.round(rnd() * 1e6);
+      const defs = h.svg(svg, 'defs'); const cp = h.svg(defs, 'clipPath', { id: clip }); const rect = h.svg(cp, 'rect', { x: 0, y: -5, width: 0, height: 30 });
+      h.svg(svg, 'path', { d, fill: colour, opacity: 0.85, 'clip-path': `url(#${clip})` });
+      span.appendChild(svg);
+      return k => rect.setAttribute('width', 100 * clamp(k));
+    },
   };
 
   const registry = [];

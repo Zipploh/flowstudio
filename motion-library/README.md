@@ -10,7 +10,7 @@ a scrubber on each card, a face-cam slot toggle, "Restart all", and a style pane
 ```
 node motion-library/server.js 8765
 ```
-Then open http://localhost:8765/ (67 templates in 8 categories; `node motion-library/catalog.mjs` lists them). (also set up in `.claude/launch.json` as `motion-library`).
+Then open http://localhost:8765/ (75 templates in 11 categories; `node motion-library/catalog.mjs` lists them). (also set up in `.claude/launch.json` as `motion-library`).
 
 ## How it works
 
@@ -34,3 +34,6 @@ Then open http://localhost:8765/ (67 templates in 8 categories; `node motion-lib
 
 Copy any block from `graphics/core.js`, give it a new `id` and `cat`, and keep `update(t)` deterministic
 (no CSS transitions, timers or accumulated state). New categories show up as tabs automatically.
+
+## Camera worlds, editorial, terminal (batch-f, batch-g)
+`h.world(root, w, h)` + `h.camera(view, world, keys)` build one scene larger than the frame and move a keyframed camera through it (key = `[time, x, y, span]`, span = world px across the frame's shorter side, `'fit'`, or `{w, h}` to frame a box). `h.cursor` / `h.click` for a pointer that causes the change, `h.marker(span)` for a highlighter stroke behind text. Templates: `w01`-`w04` (Camera), `a01`, `a02` (Editorial), `t01-terminal-run`, `t02-parallel-terminals` (Terminal). Themes `warm` (warm light) and `charcoal` (clean dark), background `grid`. Reference frames: `references/`.

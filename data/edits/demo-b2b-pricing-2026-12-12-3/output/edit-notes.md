@@ -1,4 +1,6 @@
-# Edit notes: demo-b2b-pricing-2026-12-12-3 (v3)
+# Edit notes: demo-b2b-pricing-2026-12-12-3 (v4)
+
+v4 = v3 with the rules from remotion-motion-graphics-skill / OpenMontage: no glow (bg flat), beat 2 shows the client's "we will pass" email (u11-inbox) instead of repeating the spoken line, face card taller and aimed lower so the chin is whole, number card starts with its label. Independent review: REVISE after 2 rounds (face_framing 8; readability 5, pace 5 open). v3 kept in `output/v3/`.
 
 v3 = v2 with the face framed: the 9:16 crop follows the face (face_track.py), punch zooms around the face, card-top shows the whole face in a rounded card under the graphic. Founder note: "nu da center la fata mea ... jumate din fata taiata". v1 and v2 are kept in `output/v1/` and `output/v2/`.
 

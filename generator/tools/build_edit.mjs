@@ -63,7 +63,7 @@ function faceAt(a, b) {
   return { cx: avg('cx'), cy: avg('cy'), h: avg('h') };
 }
 // card-top: the founder sits in a rounded face card under the graphic, framed on the face
-const FC = { left: 60, top: 1010, w: W - 120, h: 850 };
+const FC = { left: 60, top: 950, w: W - 120, h: 920 }; // tall enough for forehead to chin (founder note: never cut the face)
 
 const build = P('build'), assets = path.join(build, 'assets');
 fs.mkdirSync(path.join(assets, 'mg'), { recursive: true });
@@ -100,7 +100,7 @@ cut.segments.forEach((s, i) => {
   if (layout === 'punch') style += `transform:scale(1.18);transform-origin:${(f.cx * 100).toFixed(1)}% ${(f.cy * 100).toFixed(1)}%;`;
   if (layout === 'card-top') {
     const sc = Math.max(FC.w / W, FC.h / H), rh = H * sc, over = rh - FC.h;
-    const y = over > 0 ? Math.min(100, Math.max(0, ((f.cy * rh - FC.h / 2) / over) * 100)) : 50;
+    const y = over > 0 ? Math.min(100, Math.max(0, (((f.cy + 0.09) * rh - FC.h / 2) / over) * 100)) : 50;
     style = `position:absolute;left:${FC.left}px;top:${FC.top}px;width:${FC.w}px;height:${FC.h}px;object-fit:cover;object-position:50% ${y.toFixed(1)}%;border-radius:28px;box-shadow:0 24px 60px -20px rgba(0,0,0,.7);z-index:6;`;
   }
   els.push(`<video id="v${i}" class="clip" src="assets/talking-head.mp4" data-start="${r3(s.out_start)}" data-duration="${d}" data-media-start="${r3(s.src_in)}" data-has-audio="true" data-track-index="0" playsinline style="${style}"></video>`);
@@ -152,7 +152,7 @@ for (const b of beatsTimed) {
 
   for (const fx of pb.sfx || []) {
     if (!fx.file || !fs.existsSync(P(fx.file))) { problems.push(`beat ${b.beat}: sound effect missing (${fx.file})`); continue; }
-    let at = start;
+    let at = Math.max(0, start - 0.015); // a hit lands a hair before the cut it marks
     if (fx.at === 'emphasis') at = b.emphasis_at ?? start;
     else if (typeof fx.at === 'number') at = start + fx.at;
     const id = `sfx${si++}`, name = `sfx-${path.basename(fx.file)}`;
@@ -169,11 +169,16 @@ if (captions === 'words' || captions === 'both') {
   for (const s of cut.segments) {
     const pb = planBeats.get(s.beat) || {};
     if (pb.layout === 'graphic') continue;
-    for (let k = 0; k < s.words.length; k += 3) {
-      const g = s.words.slice(k, k + 3);
-      const next = s.words[k + 3];
-      // one group on screen at a time: a group ends where the next one starts
-      const st = r3(g[0].out_start), en = r3(Math.min(g[g.length - 1].out_end + 0.08, s.out_end, next ? next.out_start : Infinity));
+    // 3-word cues; never end on a weak word (take a 4th); on screen ~0.2 s past the last word and at least
+    // 0.5 s when the next cue leaves room; one cue at a time (short-form caption numbers, see edit-principles.md)
+    const WEAK = /^(the|a|an|to|of|in|on|for|and|or|but|your|my|our|is|are|with|at|by|that|it)$/i;
+    for (let k = 0; k < s.words.length;) {
+      let n = Math.min(3, s.words.length - k);
+      if (n === 3 && WEAK.test(s.words[k + 2].text.replace(/[^\w']/g, '')) && s.words[k + 3]) n = 4;
+      const g = s.words.slice(k, k + n);
+      k += n;
+      const next = s.words[k];
+      const st = r3(g[0].out_start), en = r3(Math.min(Math.max(g[g.length - 1].out_end + 0.2, g[0].out_start + 0.5), s.out_end, next ? next.out_start : Infinity));
       if (en - st < 0.12) continue;
       const id = `c${ci++}`;
       els.push(`<div id="${id}" class="clip cap" data-start="${st}" data-duration="${r3(en - st)}" data-track-index="4" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:9;"><div class="cap-line">${g.map(w => esc(w.text)).join(' ')}</div></div>`);
@@ -206,7 +211,7 @@ const html = `<!doctype html>
   .mg-host.card-top .mg-stage { background: var(--bg); }
   .mg-host.card-top .mg-bg, .mg-host .mg-face { display: none; }
   .vertical .mg-card { top: 290px; }
-  .vertical.face .mg-card { bottom: 940px; }
+  .vertical.face .mg-card { bottom: 1000px; }
   .headline { pointer-events: none; }
   .hl-box { position: absolute; left: 120px; right: 192px; top: 330px; display: flex; justify-content: center; }
   .hl-text { display: inline-block; max-width: 768px; box-sizing: border-box; text-align: center; padding: 18px 30px; border-radius: 22px;

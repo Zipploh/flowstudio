@@ -107,12 +107,13 @@ Rules for the plan (with `edit-principles.md` and the styles above):
 - The CTA beat: `e06-cta-button` with the profile CTA as the button, or `face` with the headline.
 - B-roll lands on the beat whose words describe it. Speed up screen recordings with `"rate"` so nothing sits still.
 - Captions: `headline` (default; the script's on-screen cards, made to work on mute), `words` (3-word subtitles), `both`, `none`. The user's `--captions` wins.
-- Theme: a motion-library colour (`flow`, `ember`, `electric`, `mint`, `sun`, `coral`, `signal`, `ocean`, `paper`, `greyscale`) and font pairing (`grotesk`, `condensed`, `serif`, `unbounded`, `chakra`). Default `flow` + `grotesk`; use the profile's `preferences.style_notes` when they say otherwise.
+- Theme: a motion-library colour (`flow`, `warm`, `charcoal`, `ember`, `electric`, `mint`, `sun`, `coral`, `signal`, `ocean`, `paper`, `greyscale`), background (`flat`, `grid`; `glow`/`wash` only if the founder asks), card (`lifted`, `flat`) and font pairing (`grotesk`, `condensed`, `serif`, `unbounded`, `chakra`). Default `flow` + `flat` + `lifted` + `grotesk`; use the profile's `preferences.style_notes` when they say otherwise.
+- **Never restate the voice-over in a graphic**: show the thing (number, steps, before/after, source, the tool), not the sentence. Pick the template by mechanism (see *Motion graphics* in `edit-principles.md`): `w01-pipeline` steps, `w02-manual-vs-auto`, `w03-one-click-wall`, `w04-chaos-to-system`, `a01-article-highlight` / `a02-quote-card` only with a real source the founder gave, `t01-terminal-run` / `t02-parallel-terminals` for a tool or AI run. Camera templates need 5.5 s+ on screen.
 - Music only from `input/music/`, at `volume` 0.06-0.15. Sound effects only from `input/sfx/`, only on graphic entrances, the hook's emphasis word and the CTA (`"at": "start" | "emphasis" | seconds`), 0-3 in total.
 
 ```json
 {
-  "theme": { "colour": "flow", "bg": "glow", "card": "lifted", "fonts": "grotesk" },
+  "theme": { "colour": "flow", "bg": "flat", "card": "lifted", "fonts": "grotesk" },
   "captions": "headline",
   "music": { "file": "input/music/bed.mp3", "volume": 0.1 },
   "beats": [
@@ -123,6 +124,8 @@ Rules for the plan (with `edit-principles.md` and the styles above):
   ]
 }
 ```
+
+**Lint the plan**: `python generator/tools/plan_lint.py data/edits/<idea-id>` scores slideshow risks (repeated layouts, decorative graphics, long static holds, text-only beats, numbers the script never says, structure). `fail` must be fixed; fix `revise` notes or say why not.
 
 **Storyboard before rendering (never skip unless the user said "just render it")**: show the plan as a short list (beat, said, layout, why). After the build, `npx hyperframes snapshot` at the mid-point of every beat gives one real frame per beat: show those frames with the list and apply the founder's notes beat by beat. Render only on their OK.
 
@@ -153,9 +156,11 @@ It masters to -14 LUFS / -1 dBTP into `output/final.mp4`, checks the length, the
 
 Fix what you find, rebuild, render, run `finish.py` again. A failed check is fixed or reported, never hidden.
 
+**Independent review (never skip; you don't grade your own edit)**: `python generator/tools/critic_gate.py data/edits/<idea-id> --brief` writes `output/checks/critic-brief.md`. Start a separate reviewer subagent (fresh context, Sonnet is enough) with only that brief; it reads the frames and writes `output/checks/critic.json` (hard failures, 8 scores, notes per beat). Then `python generator/tools/critic_gate.py data/edits/<idea-id>`: PASS needs no hard failure, every score 8+, average 8.5+, and finish.py's problems fixed or waived by the reviewer with a reason. REVISE: apply the notes, re-render, review again (a new render needs a new review). After 2 rounds still REVISE, hand it back with the open notes listed.
+
 ## 7. Hand it back
 
-Short, in Romanian:
+Only after the review gate printed PASS (or 2 rounds failed, said plainly). Short, in Romanian:
 - length, the layouts in order, the graphics used, music, number of sound effects
 - retakes dropped and any beat missing or changed
 - every decision the user didn't ask for, and why

@@ -120,15 +120,36 @@
       {
         "id": "g0",
         "beat": 2,
-        "template": "e11-stacked-words",
+        "template": "u11-inbox",
         "layout": "card-top",
         "start": 1.933,
         "end": 4.4,
         "props": {
-          "words": [
-            "Raised prices.",
-            "Client said no.",
-            "You froze."
+          "title": "Your biggest client",
+          "sub": "",
+          "inboxLabel": "Inbox",
+          "unreadLabel": "unread",
+          "rows": [
+            [
+              "Calendar",
+              "Pricing call moved",
+              "Tue"
+            ],
+            [
+              "Accountant",
+              "Invoice draft ready",
+              "Mon"
+            ],
+            [
+              "Team",
+              "New rates deck, final",
+              "Mon"
+            ]
+          ],
+          "newRow": [
+            "Biggest client",
+            "Re: new prices. We will pass.",
+            "now"
           ]
         }
       },

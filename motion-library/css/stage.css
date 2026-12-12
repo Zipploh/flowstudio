@@ -16,6 +16,8 @@
 [data-colour="sun"]       { --bg:#14120a; --card:#211e12; --ink:#fff8e4; --muted:#ada37f; --line:#3a3420; --accent:#ffc93c; --on-accent:#1d1600; --shadow:rgba(0,0,0,.55); --grain-blend:overlay; }
 [data-colour="coral"]     { --bg:#160f12; --card:#22181c; --ink:#fff0f2; --muted:#b0959c; --line:#3c2a30; --accent:#ff6f7d; --on-accent:#22060a; --shadow:rgba(0,0,0,.55); --grain-blend:overlay; }
 [data-colour="signal"]    { --bg:#111; --card:#1b1b1b; --ink:#f4f4f4; --muted:#9a9a9a; --line:#333; --accent:#ff3b30; --on-accent:#fff; --shadow:rgba(0,0,0,.6); --grain-blend:overlay; }
+[data-colour="warm"]      { --bg:#efe9de; --card:#fffcf6; --ink:#1d1a16; --muted:#736b5f; --line:#ddd5c7; --accent:#d4552a; --on-accent:#fff; --shadow:rgba(60,40,20,.14); --grain-blend:multiply; }
+[data-colour="charcoal"]  { --bg:#1b1b1a; --card:#252524; --ink:#f2f1ee; --muted:#9b9893; --line:#383735; --accent:#e8b04a; --on-accent:#1b1406; --shadow:rgba(0,0,0,.45); --grain-blend:overlay; }
 [data-colour="ocean"]     { --bg:#0a1418; --card:#11212a; --ink:#e8f8ff; --muted:#86a6b3; --line:#21404d; --accent:#22c3e6; --on-accent:#021419; --shadow:rgba(0,0,0,.55); --grain-blend:overlay; }
 :root { --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--card)); --accent-mid: color-mix(in srgb, var(--accent) 45%, var(--card)); --card-2: color-mix(in srgb, var(--ink) 4%, var(--card)); }
 
@@ -39,6 +41,7 @@
 /* backgrounds: <html data-bg="…"> */
 [data-bg="glow"] .mg-bg { background: radial-gradient(60% 55% at 50% 50%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
 [data-bg="wash"] .mg-bg { background: linear-gradient(to top, color-mix(in srgb, var(--accent) 26%, transparent), transparent 55%); }
+[data-bg="grid"] .mg-bg { background-image: linear-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 2px, transparent 2px), linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent) 2px, transparent 2px); background-size: 64px 64px; background-position: center; }
 [data-bg="grain"] .mg-bg {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   mix-blend-mode: var(--grain-blend); opacity: .9;
@@ -90,3 +93,9 @@
 .mg-col { display: flex; flex-direction: column; gap: 20px; }
 .mg-center { display: flex; align-items: center; justify-content: center; }
 .vertical .mg-row.mg-stack-v { flex-direction: column; }
+
+/* camera worlds (h.world / h.camera): the view fills the card edge to edge, the world is moved by the camera */
+.mg-view { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+.mg-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mg-world > * { position: absolute; }
+.mg-cursor { position: absolute; z-index: 20; transform-origin: 15% 10%; filter: drop-shadow(0 4px 6px rgba(0,0,0,.25)); }

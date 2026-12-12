@@ -2,13 +2,13 @@
   const { registry } = MG;
   const root = document.documentElement;
   const $ = s => document.querySelector(s);
-  const CATS = ['Data', 'Process', 'Compare', 'UI', 'Emphasis', 'Explain', 'Structure', 'Transition'];
+  const CATS = ['Data', 'Process', 'Compare', 'UI', 'Emphasis', 'Explain', 'Structure', 'Camera', 'Editorial', 'Terminal', 'Transition'];
   const HOLD = 1.4; // seconds the last frame holds before looping
 
   /* ---------- style state (persisted) ---------- */
   const STYLE = {
-    colour: { label: 'Colour', opts: [['paper','Paper','#e5432d','#fbfaf6'],['flow','Flow','#39ff7a'],['ember','Ember','#ff6a2b'],['electric','Electric','#6382ff'],['mint','Mint','#3ee6a0'],['sun','Sun','#ffc93c'],['coral','Coral','#ff6f7d'],['signal','Signal','#ff3b30'],['ocean','Ocean','#22c3e6'],['greyscale','Greyscale','#fafafa']] },
-    bg:     { label: 'Background', opts: [['flat','Flat'],['glow','Centre glow'],['wash','Floor wash'],['grain','Grain']] },
+    colour: { label: 'Colour', opts: [['paper','Paper','#e5432d','#fbfaf6'],['warm','Warm light','#d4552a','#fffcf6'],['charcoal','Clean dark','#e8b04a'],['flow','Flow','#39ff7a'],['ember','Ember','#ff6a2b'],['electric','Electric','#6382ff'],['mint','Mint','#3ee6a0'],['sun','Sun','#ffc93c'],['coral','Coral','#ff6f7d'],['signal','Signal','#ff3b30'],['ocean','Ocean','#22c3e6'],['greyscale','Greyscale','#fafafa']] },
+    bg:     { label: 'Background', opts: [['flat','Flat'],['grid','Grid'],['glow','Centre glow'],['wash','Floor wash'],['grain','Grain']] },
     card:   { label: 'Card', opts: [['none','No card'],['flat','Flat'],['lifted','Lifted'],['accent','Accent line'],['lit','Lit edge']] },
     fonts:  { label: 'Fonts', opts: [['chakra','Chakra Petch'],['serif','Instrument Serif + Manrope'],['grotesk','Space Grotesk + Inter'],['condensed','Barlow Condensed'],['unbounded','Unbounded + Manrope']] },
   };

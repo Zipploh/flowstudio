@@ -44,3 +44,20 @@ Never invent numbers, names, reviews or results. Never use film/TV or other peop
 
 ## Ending
 - End on the CTA line on the face, CTA on screen. Keep the last syllable.
+
+## Motion graphics (rules from Promptible's remotion-motion-graphics-skill, MIT)
+- **Never restate the voice-over.** The voice already says the sentence; the screen shows the thing: a number, the steps, the before/after, a real source, the UI. Headlines are 6 words or fewer, never the spoken line. If a beat feels empty, the fix is a better graphic, not more text.
+- **Readable in under 2 seconds** on a phone at arm's length: fewer, larger objects; body text 30 px+ at its final size.
+- **Motion explains, never decorates**: an action causes a visible change (click -> state, token -> next step, items -> done). No pops, sweeps or particles without a cause.
+- **Camera worlds** (`Camera` templates): open tight on the action, hold while it completes, travel 0.4-0.6 s to the next action, pull back to the whole system, end still.
+- **Every graphic ends on a still hold** of 1 s+, so the cut can land anywhere.
+- **No glow by default**: no neon, bloom, glow halos, coloured shadows, gradient washes, glass. Use `bg: "flat"` or `"grid"`, `card: "lifted"` or `"flat"`. Glow only when the founder asks for it.
+- **Only real proof**: a quote, article or number on screen comes from the script or a source the founder gave. Never an invented publication, quote, logo or dashboard.
+- Pick by mechanism, not by look: several things -> one system (`w04`), steps (`w01`, `p*`), manual -> automatic (`w02`), one action -> many results (`w03`), proof from a source (`a01`, `a02`), a tool run (`t01-terminal-run`).
+
+## Short-form numbers (from OpenMontage's short-form notes, AGPL: figures only)
+- Reels UI covers ~210 px at the top, ~310 px at the bottom and ~84 px on the right; our safe zone (y 230-1440, right 230 px clear) is stricter, keep it.
+- Nothing static on screen over ~3 s; a change every 1-3 s.
+- Word captions: 3-4 words per cue, ~20 characters a line, on screen at least 0.5 s, ending ~0.2 s after the last word; ease out, never linear.
+- Music 15-20 LU under the voice; sound effects at least 6 dB under the voice and starting 10-20 ms before the cut they mark.
+- Anti-defaults to look for in the storyboard: the same transition or layout every cut, a callout that decorates, a beat that is only text.

@@ -8,7 +8,7 @@ finish.py - master the render and check the finished file, not the preview.
    Writes output/final.mp4 (or final-v<N>.mp4 with --version, so earlier versions stay).
 2. Sound: loudness of the whole file, the first 3 s (the hook) and the last 3 s.
    Music under voice: compares the voice recording's loudness with the music file at the
-   plan's volume. The voice should sit at least 10 LU above the music.
+   plan's volume. The voice should sit at least 12 LU above the music (aim 15-20).
 3. Words: transcribes the final file and checks every script beat is still there (the same
    matcher cutlist.py uses), so a clipped word or a missing line shows up.
 4. Frames: a contact sheet at 1 frame a second, plus 4 frames a second for the first half
@@ -111,8 +111,8 @@ def main():
             music_at = music + 20 * math.log10(max(vol, 1e-4))
             gap = voice - music_at
             report["music_under_voice_lu"] = round(gap, 1)
-            if gap < 10:
-                hard.append(f"music only {gap:.1f} LU under the voice: lower the music volume (aim for 12-18 LU)")
+            if gap < 12:
+                hard.append(f"music only {gap:.1f} LU under the voice: lower the music volume (aim for 15-20 LU)")
 
     # 3. words
     if not a.skip_words:
