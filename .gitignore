@@ -1,21 +1,8 @@
-# Secrets (YouTube key, Supabase keys, any LLM keys)
-.env
-.env.*
-*.local
-.claude/settings.local.json
-
-# Dependencies and build output
+# Private repo: everything is committed on purpose, including .env files with
+# keys, marketing/ and graphify-out/. Only reinstallable dependencies are left out
+# (run `npm install` in hackathon/ and hackathon/frontend/).
 node_modules/
 dist/
 
-# Generated
-graphify-out/
-flowstudio-planuri.zip
-
-# Third-party course material (not ours to distribute)
-marketing/
-
-# OS / editor
-.DS_Store
-Thumbs.db
-*.log
+# Separate clone of this same repo, made locally
+/flowstudio/
