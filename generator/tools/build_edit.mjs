@@ -53,6 +53,18 @@ const fps = cut.fps || 30;
 const total = r3(cut.duration);
 const problems = [];
 
+// where the face is (work/face.json from face_track.py, 0..1 of the talking-head frame); centre of frame if missing
+const faceTrack = fs.existsSync(P('work/face.json')) ? readJson('work/face.json') : null;
+function faceAt(a, b) {
+  if (!faceTrack) return { cx: 0.5, cy: 0.45, h: 0.45 };
+  const pts = faceTrack.track.filter(p => p.t >= a && p.t <= b);
+  const use = pts.length ? pts : [faceTrack.median];
+  const avg = k => use.reduce((x, p) => x + p[k], 0) / use.length;
+  return { cx: avg('cx'), cy: avg('cy'), h: avg('h') };
+}
+// card-top: the founder sits in a rounded face card under the graphic, framed on the face
+const FC = { left: 60, top: 1010, w: W - 120, h: 850 };
+
 const build = P('build'), assets = path.join(build, 'assets');
 fs.mkdirSync(path.join(assets, 'mg'), { recursive: true });
 fs.mkdirSync(P('output'), { recursive: true });
@@ -82,9 +94,15 @@ cut.segments.forEach((s, i) => {
   const pb = planBeats.get(s.beat) || {};
   const layout = LAYOUTS.includes(pb.layout) ? pb.layout : 'face';
   const d = r3(s.out_end - s.out_start);
+  const f = faceAt(s.src_in, s.src_out);
   let style = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;object-fit:cover;z-index:1;`;
-  if (layout === 'punch') style += 'transform:scale(1.18);transform-origin:50% 38%;';
-  if (layout === 'card-top') style = `position:absolute;left:0;top:1000px;width:${W}px;height:${H - 1000}px;object-fit:cover;object-position:50% 28%;z-index:1;`;
+  // punch: zoom in around the face, so it grows in place instead of sliding off-centre
+  if (layout === 'punch') style += `transform:scale(1.18);transform-origin:${(f.cx * 100).toFixed(1)}% ${(f.cy * 100).toFixed(1)}%;`;
+  if (layout === 'card-top') {
+    const sc = Math.max(FC.w / W, FC.h / H), rh = H * sc, over = rh - FC.h;
+    const y = over > 0 ? Math.min(100, Math.max(0, ((f.cy * rh - FC.h / 2) / over) * 100)) : 50;
+    style = `position:absolute;left:${FC.left}px;top:${FC.top}px;width:${FC.w}px;height:${FC.h}px;object-fit:cover;object-position:50% ${y.toFixed(1)}%;border-radius:28px;box-shadow:0 24px 60px -20px rgba(0,0,0,.7);z-index:6;`;
+  }
   els.push(`<video id="v${i}" class="clip" src="assets/talking-head.mp4" data-start="${r3(s.out_start)}" data-duration="${d}" data-media-start="${r3(s.src_in)}" data-has-audio="true" data-track-index="0" playsinline style="${style}"></video>`);
   timeline.tracks.voice.push({ id: `v${i}`, beat: s.beat, layout, file: 'work/talking-head.mp4', start: r3(s.out_start), end: r3(s.out_end), src_in: s.src_in, src_out: s.src_out });
 });
@@ -185,7 +203,7 @@ const html = `<!doctype html>
   html, body { margin: 0; background: #000; }
   #root { position: relative; width: ${W}px; height: ${H}px; overflow: hidden; background: #000; }
   .mg-host .mg-stage { left: 0; top: 0; }
-  .mg-host.card-top .mg-stage { background: linear-gradient(var(--bg) 0 1000px, transparent 1000px); }
+  .mg-host.card-top .mg-stage { background: var(--bg); }
   .mg-host.card-top .mg-bg, .mg-host .mg-face { display: none; }
   .vertical .mg-card { top: 290px; }
   .vertical.face .mg-card { bottom: 940px; }

@@ -1,6 +1,8 @@
-# Edit notes: demo-b2b-pricing-2026-12-12-3 (v2)
+# Edit notes: demo-b2b-pricing-2026-12-12-3 (v3)
 
-v2 = same cut as v1, new motion graphics from the expanded motion-library. v1 is kept in `output/v1/`.
+v3 = v2 with the face framed: the 9:16 crop follows the face (face_track.py), punch zooms around the face, card-top shows the whole face in a rounded card under the graphic. Founder note: "nu da center la fata mea ... jumate din fata taiata". v1 and v2 are kept in `output/v1/` and `output/v2/`.
+
+v2 = same cut as v1, new motion graphics from the expanded motion-library.
 
 | Beat | Line | Layout | Why |
 |---|---|---|---|
@@ -15,4 +17,4 @@ v2 = same cut as v1, new motion graphics from the expanded motion-library. v1 is
 | 8 | 1 pushback. Everyone else hasn't been asked. | face | Loop back to the opening frame. |
 
 All graphic text comes from the script's own lines. No music or sound effects: input/music and input/sfx are empty.
-Recording is landscape 1920x1080; cropped to 9:16 at x=740 (face sits left of centre), not the centre.
+Recording is landscape 1920x1080 and close to the camera: the 9:16 window follows the face, but the take is upscaled 1.78x, so full-frame beats stay a tight close-up. A vertical take at arm's length would frame better.

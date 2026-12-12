@@ -41,7 +41,7 @@ image = (
         "hyperframes browser ensure || hyperframes browser install || true",
         "hyperframes telemetry disable || true",
     )
-    .pip_install("faster-whisper==1.1.1", "requests")
+    .pip_install("faster-whisper==1.1.1", "requests", "opencv-python-headless<5")
     # download the whisper model into the image so runs don't pay for it
     .run_commands("python -c \"from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')\"")
     .add_local_dir(ROOT / "generator" / "tools", f"{REMOTE}/generator/tools")
@@ -92,11 +92,17 @@ def run_stage(job_tar: bytes, job_name: str, stage: str, lang: str, crop_x: int 
 
     if stage == "prep":
         takes = sorted((job / "input" / "footage").iterdir())
-        crop = f"crop=1080:1920:{crop_x}:0" if crop_x is not None else "crop=1080:1920"
-        vf = f"scale=1080:1920:force_original_aspect_ratio=increase,{crop},fps=30,format=yuv420p"
         (job / "work").mkdir(exist_ok=True)
         parts = []
         for i, take in enumerate(takes):
+            if crop_x is not None:  # fixed crop asked for
+                vf = f"scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920:{crop_x}:0,fps=30,format=yuv420p"
+            else:  # the 9:16 window follows the face (face_track.py), centre crop if no face is found
+                cf = job / "work" / f"crop-{i}.txt"  # a long take makes a long expression: keep it out of the log
+                fe = sh(f"python generator/tools/face_track.py {shlex.quote(str(take))} --crop-expr > {cf}", log=log)
+                expr = cf.read_text().strip() if fe["code"] == 0 and cf.exists() and cf.read_text().strip() else \
+                    "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920"
+                vf = f"{expr},fps=30,format=yuv420p"
             out = job / "work" / f"take-{i}.mp4"
             sh(f"ffmpeg -y -i {shlex.quote(str(take))} -vf \"{vf}\" -c:v libx264 -preset veryfast -crf 18 -g 30 "
                f"-keyint_min 30 -sc_threshold 0 -c:a aac -ar 48000 -ac 2 -b:a 192k -movflags +faststart {out}", log=log)
@@ -106,6 +112,7 @@ def run_stage(job_tar: bytes, job_name: str, stage: str, lang: str, crop_x: int 
         else:
             (job / "work" / "takes.txt").write_text("".join(f"file '{p}'\n" for p in parts))
             sh(f"ffmpeg -y -f concat -safe 0 -i {job}/work/takes.txt -c copy {job}/work/talking-head.mp4", log=log)
+        sh(f"python generator/tools/face_track.py {rel}/work/talking-head.mp4 --out {rel}/work/face.json", log=log)
         sh(f"python generator/tools/transcribe.py {rel}/work/talking-head.mp4 --language {lang} "
            f"--prompt-file {script} --out {rel}/work/transcript.json", log=log)
         sh(f"python generator/tools/cutlist.py --script {script} --transcript {rel}/work/transcript.json "

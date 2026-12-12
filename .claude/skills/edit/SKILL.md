@@ -56,7 +56,7 @@ Phone and browser recordings are often variable frame rate, HEVC or WebM. One ta
 ffmpeg -y -i input/footage/<take> -vf "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p" -c:v libx264 -preset veryfast -crf 18 -g 30 -keyint_min 30 -sc_threshold 0 -c:a aac -ar 48000 -ac 2 -b:a 192k -movflags +faststart work/talking-head.mp4
 ```
 
-**Landscape or off-centre recording**: first run `python generator/tools/face_frames.py input/footage/<take> --out work/face.jpg`, read it, and use the labelled crop_x that centres the face: `crop=1080:1920:<crop_x>:0` instead of the centre crop. Say which crop_x you used.
+**Keep the face centred (always)**: `python generator/tools/face_track.py input/footage/<take> --crop-expr` prints a scale+crop filter whose 9:16 window follows the face (OpenCV, smoothed, calm camera). Use it in place of `scale=...,crop=...` above (keep `,fps=30,format=yuv420p`). Then track the result: `python generator/tools/face_track.py work/talking-head.mp4 --out work/face.json`; `build_edit.mjs` reads it so `punch` zooms around the face and `card-top` frames the whole face in a rounded face card under the graphic. No face found: fall back to `face_frames.py` and a fixed crop_x, and say so. Founder note to pass on: a vertical recording at arm's length gives a better frame than a close landscape selfie (a landscape take is upscaled 1.78x, so the face fills the screen).
 
 Several take files: normalise each the same way, then join them in recording order with the concat demuxer into `work/talking-head.mp4`. A landscape recording is cropped to the centre: say so and check the face is in frame.
 
@@ -92,7 +92,7 @@ Layouts:
 |---|---|---|
 | `face` | founder full frame + headline card | hook, lines to camera, the loop |
 | `punch` | same, cut in 18% closer | a second beat of the same thought, emphasis, the stake |
-| `card-top` | motion graphic in the top half, founder below | a list, steps, a comparison, a number while they keep talking |
+| `card-top` | motion graphic in the top half, founder's whole face in a rounded card below | a list, steps, a comparison, a number while they keep talking |
 | `graphic` | motion graphic full frame, voice continues | the payoff, the CTA, a quote worth reading |
 | `broll` | a clip or image from `input/broll/` full frame | the shot the script names ("a real screen"), proof |
 
@@ -175,7 +175,7 @@ First edit for a profile: create `data/styles/<profile-slug>/style.md` from STYL
 
 ## Running it on Modal
 
-`generator/modal_edit.py` runs the same steps in a Modal container (8 CPU, 8 GiB, whisper `small` baked into the image): `modal run generator/modal_edit.py --job data/edits/<idea-id> --stage prep --lang <lang> [--crop-x N] [--min-score 0.7]`, write `work/plan.json` locally, then `--stage render`. Each run is logged in `work/modal-runs.json`. Real cost: `modal billing report --for today` (or `modal.Workspace.from_context().billing.report(...)`). One prep + one render cost about $0.017 on 12 Dec 2026, without Claude's own tokens.
+`generator/modal_edit.py` runs the same steps in a Modal container (8 CPU, 8 GiB, whisper `small` baked into the image): `modal run generator/modal_edit.py --job data/edits/<idea-id> --stage prep --lang <lang> [--crop-x N] [--min-score 0.7]` (without `--crop-x` the crop follows the face and `work/face.json` is written), write `work/plan.json` locally, then `--stage render`. Each run is logged in `work/modal-runs.json`. Real cost: `modal billing report --for today` (or `modal.Workspace.from_context().billing.report(...)`). One prep + one render cost about $0.017 on 12 Dec 2026, without Claude's own tokens.
 
 ## Later: database + Modal
 

@@ -1,0 +1,1 @@
+- 2026-12-12, demo-b2b-pricing-2026-12-12-3: "nu da center la fata mea si arata groaznic ... jumate din fata taiata". Changed: crop follows the face (face_track.py), punch zooms around the face, card-top shows the whole face in a rounded card. Rendered v3.
