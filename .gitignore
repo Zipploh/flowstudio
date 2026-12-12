@@ -1,0 +1,21 @@
+# Secrets (YouTube key, Supabase keys, any LLM keys)
+.env
+.env.*
+*.local
+.claude/settings.local.json
+
+# Dependencies and build output
+node_modules/
+dist/
+
+# Generated
+graphify-out/
+flowstudio-planuri.zip
+
+# Third-party course material (not ours to distribute)
+marketing/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
