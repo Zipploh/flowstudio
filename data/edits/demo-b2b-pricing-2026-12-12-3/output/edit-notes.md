@@ -1,4 +1,6 @@
-# Edit notes: demo-b2b-pricing-2026-12-12-3 (v4)
+# Edit notes: demo-b2b-pricing-2026-12-12-3 (v5)
+
+v5 = v4 with the face card on graphic beats showing the whole uncropped recording (founder: "fata mea tot e taiata"). v4 kept in `output/v4/`.
 
 v4 = v3 with the rules from remotion-motion-graphics-skill / OpenMontage: no glow (bg flat), beat 2 shows the client's "we will pass" email (u11-inbox) instead of repeating the spoken line, face card taller and aimed lower so the chin is whole, number card starts with its label. Independent review: REVISE after 2 rounds (face_framing 8; readability 5, pace 5 open). v3 kept in `output/v3/`.
 

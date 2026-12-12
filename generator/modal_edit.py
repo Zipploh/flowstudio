@@ -107,6 +107,16 @@ def run_stage(job_tar: bytes, job_name: str, stage: str, lang: str, crop_x: int 
             sh(f"ffmpeg -y -i {shlex.quote(str(take))} -vf \"{vf}\" -c:v libx264 -preset veryfast -crf 18 -g 30 "
                f"-keyint_min 30 -sc_threshold 0 -c:a aac -ar 48000 -ac 2 -b:a 192k -movflags +faststart {out}", log=log)
             parts.append(out)
+            # the whole frame, uncropped: graphic beats show the founder from further away in their face card
+            sh(f"ffmpeg -y -i {shlex.quote(str(take))} -vf \"scale=-2:1080,fps=30,format=yuv420p\" -c:v libx264 -preset veryfast -crf 20 -g 30 "
+               f"-keyint_min 30 -sc_threshold 0 -c:a aac -ar 48000 -ac 2 -b:a 192k -movflags +faststart {job}/work/wide-{i}.mp4", log=log)
+        wides = [job / "work" / f"wide-{i}.mp4" for i in range(len(parts))]
+        if len(wides) == 1:
+            wides[0].rename(job / "work" / "talking-head-wide.mp4")
+        else:
+            (job / "work" / "wides.txt").write_text("".join(f"file '{p}'\n" for p in wides))
+            sh(f"ffmpeg -y -f concat -safe 0 -i {job}/work/wides.txt -c copy {job}/work/talking-head-wide.mp4", log=log)
+        sh(f"python generator/tools/face_track.py {rel}/work/talking-head-wide.mp4 --out {rel}/work/face-wide.json", log=log)
         if len(parts) == 1:
             parts[0].rename(job / "work" / "talking-head.mp4")
         else:

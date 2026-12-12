@@ -70,6 +70,10 @@ fs.mkdirSync(path.join(assets, 'mg'), { recursive: true });
 fs.mkdirSync(P('output'), { recursive: true });
 if (!fs.existsSync(P('work/talking-head.mp4'))) die('work/talking-head.mp4 is missing: normalise the recording first');
 copy(P('work/talking-head.mp4'), path.join(assets, 'talking-head.mp4'));
+// the uncropped recording (same timing): graphic beats frame the founder from further away (founder note: never cut the face)
+const WIDE = fs.existsSync(P('work/talking-head-wide.mp4')) && fs.existsSync(P('work/face-wide.json'));
+const faceWide = WIDE ? readJson('work/face-wide.json') : null;
+if (WIDE) copy(P('work/talking-head-wide.mp4'), path.join(assets, 'talking-head-wide.mp4'));
 
 // motion library: engine, templates and the stage CSS with fonts swapped for bundled ones
 // every template file in motion-library/graphics (core.js first), so new batches are picked up
@@ -98,12 +102,21 @@ cut.segments.forEach((s, i) => {
   let style = `position:absolute;left:0;top:0;width:${W}px;height:${H}px;object-fit:cover;z-index:1;`;
   // punch: zoom in around the face, so it grows in place instead of sliding off-centre
   if (layout === 'punch') style += `transform:scale(1.18);transform-origin:${(f.cx * 100).toFixed(1)}% ${(f.cy * 100).toFixed(1)}%;`;
-  if (layout === 'card-top') {
+  let src = 'talking-head.mp4';
+  if (layout === 'card-top' && WIDE) {
+    // whole landscape frame, height fits the card, slid sideways so the face is centred
+    const pts = faceWide.track.filter(p => p.t >= s.src_in && p.t <= s.src_out);
+    const cx = (pts.length ? pts : [faceWide.median]).reduce((a, p) => a + p.cx, 0) / (pts.length || 1);
+    const rw = faceWide.width * (FC.h / faceWide.height), over = rw - FC.w;
+    const x = over > 0 ? Math.min(100, Math.max(0, ((cx * rw - FC.w / 2) / over) * 100)) : 50;
+    src = 'talking-head-wide.mp4';
+    style = `position:absolute;left:${FC.left}px;top:${FC.top}px;width:${FC.w}px;height:${FC.h}px;object-fit:cover;object-position:${x.toFixed(1)}% 50%;border-radius:28px;box-shadow:0 24px 60px -20px rgba(0,0,0,.7);z-index:6;`;
+  } else if (layout === 'card-top') {
     const sc = Math.max(FC.w / W, FC.h / H), rh = H * sc, over = rh - FC.h;
     const y = over > 0 ? Math.min(100, Math.max(0, (((f.cy + 0.09) * rh - FC.h / 2) / over) * 100)) : 50;
     style = `position:absolute;left:${FC.left}px;top:${FC.top}px;width:${FC.w}px;height:${FC.h}px;object-fit:cover;object-position:50% ${y.toFixed(1)}%;border-radius:28px;box-shadow:0 24px 60px -20px rgba(0,0,0,.7);z-index:6;`;
   }
-  els.push(`<video id="v${i}" class="clip" src="assets/talking-head.mp4" data-start="${r3(s.out_start)}" data-duration="${d}" data-media-start="${r3(s.src_in)}" data-has-audio="true" data-track-index="0" playsinline style="${style}"></video>`);
+  els.push(`<video id="v${i}" class="clip" src="assets/${src}" data-start="${r3(s.out_start)}" data-duration="${d}" data-media-start="${r3(s.src_in)}" data-has-audio="true" data-track-index="0" playsinline style="${style}"></video>`);
   timeline.tracks.voice.push({ id: `v${i}`, beat: s.beat, layout, file: 'work/talking-head.mp4', start: r3(s.out_start), end: r3(s.out_end), src_in: s.src_in, src_out: s.src_out });
 });
 
