@@ -2,7 +2,7 @@
   const { registry } = MG;
   const root = document.documentElement;
   const $ = s => document.querySelector(s);
-  const CATS = ['Data', 'Process', 'Compare', 'UI', 'Emphasis', 'Explain', 'Structure'];
+  const CATS = ['Data', 'Process', 'Compare', 'UI', 'Emphasis', 'Explain', 'Structure', 'Transition'];
   const HOLD = 1.4; // seconds the last frame holds before looping
 
   /* ---------- style state (persisted) ---------- */

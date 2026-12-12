@@ -181,7 +181,8 @@
   MG.add({
     id: 'e03-big-number', cat: 'Emphasis', title: 'Big number burst', dur: 4,
     desc: 'A huge number punches in with overshoot while radial burst lines shoot outward, caption underneath.',
-    build(root, h) {
+    props: { value: '3×', caption: 'more enquiries', sub: 'after 8 weeks of posting 3 reels a week' },
+    build(root, h, P) {
       const area = h.el(root, 'div', 'mg-fill mg-col mg-center', '', { justifyContent: 'center', gap: '30px' });
       const stage = h.el(area, 'div', 'mg-center', '', { position: 'relative', padding: '90px 120px' });
       const svg = h.svg(stage, 'svg', { viewBox: '-300 -300 600 600', style: 'position:absolute;left:50%;top:50%;height:150%;aspect-ratio:1;transform:translate(-50%,-50%);overflow:visible;pointer-events:none' });
@@ -190,9 +191,9 @@
         const a = (i / N) * Math.PI * 2 + 0.1;
         return { a, el: h.svg(svg, 'line', { stroke: i % 3 === 0 ? 'var(--accent)' : 'var(--muted)', 'stroke-width': i % 3 === 0 ? 7 : 4, 'stroke-linecap': 'round' }), off: (i % 2) * 18 };
       });
-      const big = h.el(stage, 'div', 'mg-big', '3×', { fontSize: '260px', color: 'var(--accent)', position: 'relative' });
-      const cap = h.el(area, 'div', '', 'more enquiries', { font: '600 64px var(--font-head)' });
-      const sub = h.el(area, 'div', 'mg-muted mg-mono', 'after 8 weeks of posting 3 reels a week', { fontSize: '28px', textAlign: 'center' });
+      const big = h.el(stage, 'div', 'mg-big', h.esc(P.value), { fontSize: String(P.value).length > 4 ? '180px' : '260px', color: 'var(--accent)', position: 'relative' });
+      const cap = h.el(area, 'div', '', h.esc(P.caption), { textAlign: 'center', font: '600 64px var(--font-head)' });
+      const sub = h.el(area, 'div', 'mg-muted mg-mono', h.esc(P.sub), { fontSize: '28px', textAlign: 'center' });
       return t => {
         const k = h.p(t, 0.4, 0.8, 'back');
         big.style.opacity = h.clamp(k * 3);
@@ -271,17 +272,18 @@
   MG.add({
     id: 'e06-cta-button', cat: 'Emphasis', title: 'CTA button click', dur: 5,
     desc: 'A call-to-action button pulses, a cursor travels to it and clicks, and it morphs into a confirmed state.',
-    build(root, h) {
+    props: { question: 'Ready to stop chasing leads?', button: 'Book a free call', done: '✓ Booked', note: 'Free 20 min · no obligation', doneNote: 'Confirmed for Thu 10:30' },
+    build(root, h, P) {
       const area = h.el(root, 'div', 'mg-fill mg-col mg-center', '', { justifyContent: 'center', gap: '36px' });
-      const top = h.el(area, 'div', '', 'Ready to stop chasing leads?', { font: '600 62px/1.1 var(--font-head)', textAlign: 'center' });
+      const top = h.el(area, 'div', '', h.esc(P.question), { font: '600 62px/1.1 var(--font-head)', textAlign: 'center' });
       const wrap = h.el(area, 'div', '', '', { position: 'relative', display: 'inline-flex' });
       const btn = h.el(wrap, 'div', '', '', { position: 'relative', display: 'grid', borderRadius: '999px', overflow: 'hidden', background: 'var(--ink)', color: 'var(--card)', font: '700 52px var(--font-head)', padding: '34px 70px', placeItems: 'center' });
-      const l1 = h.el(btn, 'div', '', 'Book a free call', { gridArea: '1/1', position: 'relative', whiteSpace: 'nowrap' });
+      const l1 = h.el(btn, 'div', '', h.esc(P.button), { gridArea: '1/1', position: 'relative', whiteSpace: 'nowrap' });
       const fill = h.el(btn, 'div', '', '', { gridArea: '1/1', background: 'var(--accent)', opacity: 0, alignSelf: 'stretch', justifySelf: 'stretch', margin: '-34px -70px' });
-      const l2 = h.el(btn, 'div', '', '✓ Booked', { gridArea: '1/1', position: 'relative', whiteSpace: 'nowrap', color: 'var(--on-accent)', opacity: 0 });
+      const l2 = h.el(btn, 'div', '', h.esc(P.done), { gridArea: '1/1', position: 'relative', whiteSpace: 'nowrap', color: 'var(--on-accent)', opacity: 0 });
       const ring = h.el(wrap, 'div', '', '', { position: 'absolute', inset: 0, borderRadius: '999px', border: '4px solid var(--ink)', opacity: 0, pointerEvents: 'none' });
       const cur = cursorSvg(h, wrap, 60);
-      const note = h.el(area, 'div', 'mg-muted', 'Free 20 min · no obligation', { fontSize: '30px' });
+      const note = h.el(area, 'div', 'mg-muted', h.esc(P.note), { fontSize: '30px' });
       return t => {
         h.rise(top, h.p(t, 0.1, 0.5), 24);
         const pulse = t < 2.4 ? (t * 1.1) % 1 : 0;
@@ -298,7 +300,7 @@
         fill.style.opacity = m;
         l1.style.opacity = 1 - m;
         l2.style.opacity = m;
-        note.textContent = m > 0.5 ? 'Confirmed for Thu 10:30' : 'Free 20 min · no obligation';
+        note.textContent = m > 0.5 ? P.doneNote : P.note;
       };
     },
   });

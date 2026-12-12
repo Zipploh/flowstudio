@@ -4,12 +4,13 @@
 MG.add({
   id: 'd01-hero-stat', cat: 'Data', title: 'Hero stat', dur: 4,
   desc: 'A single number counts up from zero, a delta pill pops in and a sparkline draws underneath.',
-  build(root, h) {
-    const head = h.head(root, 'Enquiries from short video', 'Last 90 days, one consultancy');
+  props: { title: 'Enquiries from short video', sub: 'Last 90 days, one consultancy', value: 172, prefix: '', suffix: '', pill: '▲ 38% vs last quarter' },
+  build(root, h, P) {
+    const head = h.head(root, h.esc(P.title), h.esc(P.sub));
     const wrap = h.el(root, 'div', 'mg-fill mg-col', '', { justifyContent: 'center', gap: '28px' });
     const row = h.el(wrap, 'div', 'mg-row', '', { alignItems: 'flex-end', gap: '40px', flexWrap: 'wrap' });
     const big = h.el(row, 'div', 'mg-big', '0');
-    const pill = h.el(row, 'div', 'mg-pill', '▲ 38% vs last quarter', { marginBottom: '34px', background: 'var(--accent)', color: 'var(--on-accent)' });
+    const pill = h.el(row, 'div', 'mg-pill', h.esc(P.pill), { marginBottom: '34px', background: 'var(--accent)', color: 'var(--on-accent)' });
     const svg = h.svg(wrap, 'svg', { viewBox: '0 0 1000 160', preserveAspectRatio: 'none', style: 'width:100%;height:150px;overflow:visible' });
     const pts = [12, 18, 15, 26, 22, 34, 31, 45, 52, 49, 66, 78, 74, 92, 110, 128];
     const d = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / (pts.length - 1)) * 1000},${150 - v}`).join(' ');
@@ -19,9 +20,9 @@ MG.add({
     return t => {
       head(t);
       const k = h.p(t, 0.4, 2, 'out');
-      big.textContent = h.num(172 * k);
+      big.textContent = P.prefix + h.num(Number(P.value) * k) + P.suffix;
       h.rise(big, h.p(t, 0.3, 0.4), 30);
-      h.pop(pill, h.p(t, 2.2, 0.5, 'back'));
+      if (P.pill) h.pop(pill, h.p(t, 2.2, 0.5, 'back')); else pill.style.opacity = 0;
       h.draw(line, h.p(t, 0.6, 2.2, 'inOut'));
       area.style.opacity = h.p(t, 1.6, 1);
     };
@@ -92,27 +93,29 @@ MG.add({
 /* ---------- PROCESS ---------- */
 MG.add({
   id: 'p01-numbered-steps', cat: 'Process', title: 'Numbered steps', dur: 5,
-  desc: 'A rail draws across, numbered nodes light up one by one and each step card rises under its node.',
-  build(root, h) {
-    const head = h.head(root, 'Client onboarding, automated', 'Four steps, no manual work');
-    const steps = [['Form sent', 'Lead fills in the intake form'], ['Call booked', 'Calendar link, auto reminder'], ['Proposal', 'Drafted from the call notes'], ['Signed', 'E-sign + invoice in one go']];
+  desc: 'A rail draws across, numbered nodes light up one by one and each step card rises under its node. 2-4 steps.',
+  props: { title: 'Client onboarding, automated', sub: 'Four steps, no manual work', steps: [['Form sent', 'Lead fills in the intake form'], ['Call booked', 'Calendar link, auto reminder'], ['Proposal', 'Drafted from the call notes'], ['Signed', 'E-sign + invoice in one go']], tags: ['T+0:00', 'T+0:04', 'T+1:20', 'T+2:05'] },
+  build(root, h, P) {
+    const head = h.head(root, h.esc(P.title), h.esc(P.sub));
+    const steps = P.steps.slice(0, 4).map(s => Array.isArray(s) ? s : [s, '']);
+    const n = steps.length, slot = 100 / n, tags = P.tags || [];
     const area = h.el(root, 'div', 'mg-fill mg-col', '', { justifyContent: 'center', gap: '30px' });
     const rail = h.el(area, 'div', '', '', { position: 'relative', height: '70px' });
     const track = h.el(rail, 'div', '', '', { position: 'absolute', left: '6%', right: '6%', top: '33px', height: '4px', background: 'var(--line)' });
     const fill = h.el(track, 'div', '', '', { height: '100%', width: '0%', background: 'var(--accent)' });
     const cards = h.el(area, 'div', 'mg-row', '', { gap: '2.4%' });
     const nodes = steps.map(([a, b], i) => {
-      const n = h.el(rail, 'div', 'mg-center', String(i + 1), { position: 'absolute', left: `${12.5 + i * 25}%`, top: 0, width: '70px', height: '70px', marginLeft: '-35px', borderRadius: '50%', background: 'var(--card)', border: '4px solid var(--line)', fontWeight: 700, fontSize: '32px' });
+      const nd = h.el(rail, 'div', 'mg-center', String(i + 1), { position: 'absolute', left: `${slot / 2 + i * slot}%`, top: 0, width: '70px', height: '70px', marginLeft: '-35px', borderRadius: '50%', background: 'var(--card)', border: '4px solid var(--line)', fontWeight: 700, fontSize: '32px' });
       const V = h.vertical();
-      const c = h.el(cards, 'div', 'mg-tile', `<div style="font-weight:700;font-size:${V ? 28 : 38}px">${a}</div><div class="mg-muted" style="font-size:${V ? 21 : 27}px;margin-top:8px">${b}</div><div class="mg-mono mg-accent" style="font-size:22px;margin-top:22px">T+${['0:00', '0:04', '1:20', '2:05'][i]}</div>`, { flex: 1, minWidth: 0, padding: V ? '18px 16px' : '' });
-      return { n, c, i };
+      const c = h.el(cards, 'div', 'mg-tile', `<div style="font-weight:700;font-size:${V ? 28 : 38}px">${h.esc(a)}</div>${b ? `<div class="mg-muted" style="font-size:${V ? 21 : 27}px;margin-top:8px">${h.esc(b)}</div>` : ''}${tags[i] ? `<div class="mg-mono mg-accent" style="font-size:22px;margin-top:22px">${h.esc(tags[i])}</div>` : ''}`, { flex: 1, minWidth: 0, padding: V ? '18px 16px' : '' });
+      return { n: nd, c, i };
     });
     return t => {
       head(t);
       const k = h.p(t, 0.6, 3.2, 'inOut');
       fill.style.width = k * 100 + '%';
       for (const s of nodes) {
-        const at = 0.6 + s.i * 0.95;
+        const at = 0.6 + s.i * (3.8 / n);
         const on = h.p(t, at, 0.35);
         s.n.style.background = on > 0.5 ? 'var(--accent)' : 'var(--card)';
         s.n.style.color = on > 0.5 ? 'var(--on-accent)' : 'var(--ink)';
@@ -200,14 +203,18 @@ MG.add({
 MG.add({
   id: 'e01-kinetic-quote', cat: 'Emphasis', title: 'Kinetic quote', dur: 4.5,
   desc: 'Words land one at a time; the key phrase gets an accent marker sweep behind it.',
-  build(root, h) {
+  props: { kicker: '— WHAT CLIENTS ACTUALLY BUY', text: 'Stop hiring more people. Start building better systems.', key: 'Start building better systems.' },
+  build(root, h, P) {
     const box = h.el(root, 'div', 'mg-fill mg-center', '', { flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' });
-    h.el(box, 'div', 'mg-mono mg-muted', '— WHAT CLIENTS ACTUALLY BUY', { fontSize: '26px', letterSpacing: '.12em', marginBottom: '30px' });
+    if (P.kicker) h.el(box, 'div', 'mg-mono mg-muted', h.esc(P.kicker), { fontSize: '26px', letterSpacing: '.12em', marginBottom: '30px' });
     const q = h.el(box, 'div', '', '', { font: '600 calc(104px * var(--head-scale))/1.08 var(--font-head)', letterSpacing: '-0.01em' });
-    const text = 'Stop hiring more people. Start building better systems.';
-    const key = new Set([4, 5, 6, 7].map(String)); // "Start building better systems."
-    const words = text.split(' ').map((w, i) => {
-      const s = h.el(q, 'span', '', w, { display: 'inline-block', position: 'relative', marginRight: '0.24em', padding: '0 .06em' });
+    const all = String(P.text).split(/\s+/).filter(Boolean);
+    const kw = String(P.key || '').split(/\s+/).filter(Boolean);
+    let k0 = -1;
+    for (let i = 0; kw.length && i + kw.length <= all.length; i++) if (kw.every((w, j) => all[i + j] === w)) k0 = i;
+    const key = new Set(k0 < 0 ? [] : kw.map((_, j) => String(k0 + j)));
+    const words = all.map((w, i) => {
+      const s = h.el(q, 'span', '', h.esc(w), { display: 'inline-block', position: 'relative', marginRight: '0.24em', padding: '0 .06em' });
       if (key.has(String(i))) {
         const m = h.el(s, 'span', '', '', { position: 'absolute', left: 0, right: 0, bottom: '0.08em', height: '0.42em', background: 'var(--accent-mid)', zIndex: -1, transformOrigin: 'left', transform: 'scaleX(0)' });
         s.style.zIndex = 0; s._m = m;
@@ -220,7 +227,8 @@ MG.add({
         const k = h.p(t, 0.3 + i * 0.18, 0.45, 'back');
         w.style.opacity = Math.min(1, k * 1.4);
         w.style.transform = `translateY(${(1 - k) * 50}px)`;
-        if (w._m) w._m.style.transform = `scaleX(${h.p(t, 2.1 + (i - 4) * 0.22, 0.4, 'inOut')})`;
+        const at = 0.3 + all.length * 0.18 + 0.25;
+        if (w._m) w._m.style.transform = `scaleX(${h.p(t, at + (i - k0) * 0.22, 0.4, 'inOut')})`;
       });
     };
   },
@@ -229,23 +237,24 @@ MG.add({
 MG.add({
   id: 'e02-lower-third', cat: 'Emphasis', title: 'Lower third', dur: 4,
   desc: 'Accent bar wipes in, name and role slide out of it, then a small tag drops in. Sits low-left like a broadcast name strap.',
-  build(root, h) {
+  props: { name: 'Maria Ionescu', role: 'Founder · Ionescu Tax Advisory', tag: 'Bucharest', placeholder: true },
+  build(root, h, P) {
     root.style.justifyContent = 'flex-end';
-    const hint = h.el(root, 'div', 'mg-fill mg-center mg-muted mg-mono', 'speaker footage', { border: '2px dashed var(--line)', borderRadius: '22px', fontSize: '26px', letterSpacing: '.1em', textTransform: 'uppercase' });
+    const hint = h.el(root, 'div', 'mg-fill mg-center mg-muted mg-mono', P.placeholder ? 'speaker footage' : '', { border: '2px dashed var(--line)', borderRadius: '22px', fontSize: '26px', letterSpacing: '.1em', textTransform: 'uppercase' });
     const strap = h.el(root, 'div', '', '', { position: 'relative', display: 'flex', alignItems: 'stretch', gap: '0', alignSelf: 'flex-start', maxWidth: '100%' });
     const bar = h.el(strap, 'div', '', '', { width: '14px', background: 'var(--accent)', borderRadius: '6px', transformOrigin: 'bottom', transform: 'scaleY(0)' });
     const clip = h.el(strap, 'div', '', '', { overflow: 'hidden', padding: '8px 0 8px 28px' });
-    const name = h.el(clip, 'div', '', 'Maria Ionescu', { font: '700 76px/1 var(--font-head)' });
-    const role = h.el(clip, 'div', 'mg-muted', 'Founder · Ionescu Tax Advisory', { fontSize: '36px', marginTop: '10px' });
-    const tag = h.el(strap, 'div', 'mg-pill', 'Bucharest', { alignSelf: 'flex-start', marginLeft: '28px', background: 'var(--accent)', color: 'var(--on-accent)', fontSize: '26px' });
+    const name = h.el(clip, 'div', '', h.esc(P.name), { font: '700 76px/1 var(--font-head)' });
+    const role = h.el(clip, 'div', 'mg-muted', h.esc(P.role), { fontSize: '36px', marginTop: '10px' });
+    const tag = h.el(strap, 'div', 'mg-pill', h.esc(P.tag), { alignSelf: 'flex-start', marginLeft: '28px', background: 'var(--accent)', color: 'var(--on-accent)', fontSize: '26px' });
     return t => {
-      hint.style.opacity = 0.7;
+      hint.style.opacity = P.placeholder ? 0.7 : 0;
       bar.style.transform = `scaleY(${h.p(t, 0.2, 0.45, 'out')})`;
       const k1 = h.p(t, 0.55, 0.6), k2 = h.p(t, 0.75, 0.6);
       name.style.transform = `translateX(${(1 - k1) * -110}%)`;
       role.style.transform = `translateX(${(1 - k2) * -110}%)`;
       name.style.opacity = k1; role.style.opacity = k2;
-      h.pop(tag, h.p(t, 1.4, 0.45, 'back'));
+      if (P.tag) h.pop(tag, h.p(t, 1.4, 0.45, 'back')); else tag.style.display = 'none';
     };
   },
 });

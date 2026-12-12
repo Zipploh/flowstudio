@@ -5,8 +5,14 @@
  *
  * MG.add({
  *   id: 'd01-hero-stat', cat: 'Data', title: 'Hero stat', desc: '…', dur: 4,
- *   build(root, h) { …create elements inside root…; return t => { …set styles… } }
+ *   props: { title: 'Enquiries', value: 172 },   // optional: the text/data a template shows
+ *   build(root, h, P) { …create elements inside root…; return t => { …set styles… } }
  * })
+ *
+ * `props` holds the demo content. MG.mount(def, host, props) merges the caller's props over
+ * it and passes the result to build() as P, so the gallery shows the demo and the video
+ * editor (/edit) fills in the script's own words. Text props are plain text: build() escapes
+ * them with h.esc() wherever it writes innerHTML.
  */
 (function () {
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -73,6 +79,8 @@
     draw(path, k) { path.style.strokeDashoffset = (path._L || 1) * (1 - k); },
     /** true when the stage is 9:16 (layout may branch on it; stages rebuild when it changes) */
     vertical: () => document.documentElement.classList.contains('vertical'),
+    /** escape plain text for innerHTML */
+    esc: s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     /** type text progressively: returns substring for progress k */
     type(text, k) { return text.slice(0, Math.round(text.length * clamp(k))); },
   };
@@ -87,15 +95,16 @@
       registry.push(def);
     },
     get(id) { return registry.find(d => d.id === id); },
-    /** Build a stage DOM for a graphic. Returns { stage, update }. */
-    mount(def, host) {
+    /** Build a stage DOM for a graphic. `props` override def.props. Returns { stage, update }. */
+    mount(def, host, props) {
       const stage = h.el(host, 'div', 'mg-stage');
       h.el(stage, 'div', 'mg-bg');
       const card = h.el(stage, 'div', 'mg-card');
       const body = h.el(card, 'div', 'mg-body');
       const face = h.el(stage, 'div', 'mg-face', '<span>face cam</span>');
       let update = () => {};
-      try { update = def.build(body, h) || (() => {}); }
+      const P = Object.assign({}, def.props || {}, props || {});
+      try { update = def.build(body, h, P) || (() => {}); }
       catch (e) { console.error('build failed', def.id, e); body.innerHTML = `<p class="mg-err">${def.id}: ${e.message}</p>`; }
       const safe = t => { try { update(t); } catch (e) { if (!def._warned) { console.error('update failed', def.id, e); def._warned = true; } } };
       return { stage, card, body, face, update: safe };

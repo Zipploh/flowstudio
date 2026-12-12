@@ -311,11 +311,13 @@
 
   MG.add({
     id: 'p05-checklist', cat: 'Process', title: 'Pre-flight checklist', dur: 5,
-    desc: 'Six checklist items tick off one by one: the check mark draws itself and the text darkens. A final pill confirms approval.',
-    build(root, h) {
-      const head = h.head(root, 'Pre-flight check', 'Before any video goes live');
+    desc: 'Up to six checklist items tick off one by one: the check mark draws itself and the text darkens. A final pill confirms approval.',
+    props: { title: 'Pre-flight check', sub: 'Before any video goes live', items: ['Hook lands in 3 seconds', 'Captions proofed', 'Logo and colours on', 'One clear call to action', 'Claims fact-checked', 'Posting time set'], done: '✓ Ready to approve' },
+    build(root, h, P) {
+      const head = h.head(root, h.esc(P.title), h.esc(P.sub));
       const area = h.el(root, 'div', 'mg-fill mg-col', '', { justifyContent: 'center', gap: '8px' });
-      const items = ['Hook lands in 3 seconds', 'Captions proofed', 'Logo and colours on', 'One clear call to action', 'Claims fact-checked', 'Posting time set'];
+      const items = P.items.slice(0, 6);
+      const step = Math.min(0.5, 3 / Math.max(1, items.length));
       const rows = items.map((txt, i) => {
         const r = h.el(area, 'div', '', '', { display: 'flex', alignItems: 'center', gap: '22px', height: '54px' });
         const bx = h.el(r, 'div', '', '', { position: 'relative', width: '44px', height: '44px', flex: '0 0 auto', borderRadius: '12px', border: '3px solid var(--line)', boxSizing: 'border-box' });
@@ -323,15 +325,15 @@
         const p = h.svg(svg, 'path', { d: 'M5.5 12.5 L10 17 L18.5 7.5', fill: 'none', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
         p.style.stroke = 'var(--on-accent)';
         h.prepDraw(p);
-        const lab = h.el(r, 'div', '', txt, { fontSize: '34px', fontWeight: 600 });
+        const lab = h.el(r, 'div', '', h.esc(txt), { fontSize: '34px', fontWeight: 600 });
         return { r, bx, p, lab, i };
       });
       const pillRow = h.el(area, 'div', '', '', { display: 'flex', marginTop: '14px' });
-      const pill = h.el(pillRow, 'div', 'mg-pill', '✓ Ready to approve', { background: 'var(--accent)', color: 'var(--on-accent)', fontSize: '34px', padding: '12px 30px' });
+      const pill = h.el(pillRow, 'div', 'mg-pill', h.esc(P.done), { background: 'var(--accent)', color: 'var(--on-accent)', fontSize: '34px', padding: '12px 30px' });
       return t => {
         head(t);
         rows.forEach(o => {
-          const at = 0.7 + o.i * 0.5;
+          const at = 0.7 + o.i * step;
           h.rise(o.r, h.p(t, 0.3 + o.i * 0.06, 0.4), 0, -30);
           const k = h.p(t, at, 0.35);
           o.bx.style.background = mixc('var(--accent)', k * 100, 'transparent');
@@ -340,7 +342,7 @@
           h.draw(o.p, h.p(t, at + 0.1, 0.3));
           o.lab.style.color = mixc('var(--ink)', k * 100, 'var(--muted)');
         });
-        h.pop(pill, h.p(t, 3.9, 0.5, 'back'));
+        if (P.done) h.pop(pill, h.p(t, 0.9 + items.length * step, 0.5, 'back')); else pill.style.display = 'none';
       };
     },
   });
@@ -348,23 +350,24 @@
   /* ---------- COMPARE ---------- */
   MG.add({
     id: 'c02-versus', cat: 'Compare', title: 'Versus', dur: 4.5,
-    desc: 'Two cards slide in from opposite sides, a VS badge pops between them and the bullet rows stagger in.',
-    build(root, h) {
-      const head = h.head(root, 'A month of marketing', 'Same consultant, two approaches');
+    desc: 'Two cards slide in from opposite sides, a VS badge pops between them and the bullet rows stagger in. The right card is the good one.',
+    props: { title: 'A month of marketing', sub: 'Same consultant, two approaches', left: 'Without video', leftItems: ['Leads go cold in days', '3 hours a week on posts', 'Referrals only'], right: 'With video', rightItems: ['Always-on proof of expertise', '1 filming day a month', 'Inbound enquiries weekly'] },
+    build(root, h, P) {
+      const head = h.head(root, h.esc(P.title), h.esc(P.sub));
       const row = h.el(root, 'div', 'mg-fill mg-row mg-stack-v', '', { gap: '28px', alignItems: 'stretch' });
       const mk = (title, bullets, good) => {
         const c = h.el(row, 'div', 'mg-col', '', { flex: '1 1 0', minWidth: 0, minHeight: 0, justifyContent: 'center', gap: '14px', padding: '24px 28px', borderRadius: '22px', boxSizing: 'border-box', border: good ? '3px solid var(--accent)' : '3px solid var(--line)', background: good ? 'var(--accent-soft)' : 'var(--card-2)' });
-        h.el(c, 'div', '', title, { fontSize: '40px', fontWeight: 700, color: good ? 'var(--ink)' : 'var(--muted)', marginBottom: '6px' });
+        h.el(c, 'div', '', h.esc(title), { fontSize: '40px', fontWeight: 700, color: good ? 'var(--ink)' : 'var(--muted)', marginBottom: '6px' });
         const bl = bullets.map(b => {
           const r = h.el(c, 'div', '', '', { display: 'flex', gap: '14px', alignItems: 'flex-start', fontSize: '29px', color: good ? 'var(--ink)' : 'var(--muted)' });
           h.el(r, 'span', '', good ? '✓' : '✕', { fontWeight: 700, color: good ? 'var(--accent)' : 'var(--muted)' });
-          h.el(r, 'span', '', b);
+          h.el(r, 'span', '', h.esc(b));
           return r;
         });
         return { c, bl };
       };
-      const L = mk('Without video', ['Leads go cold in days', '3 hours a week on posts', 'Referrals only'], false);
-      const Rr = mk('With video', ['Always-on proof of expertise', '1 filming day a month', 'Inbound enquiries weekly'], true);
+      const L = mk(P.left, P.leftItems.slice(0, 4), false);
+      const Rr = mk(P.right, P.rightItems.slice(0, 4), true);
       const vsWrap = h.el(row, 'div', '', '', { position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 5 });
       const vs = h.el(vsWrap, 'div', 'mg-center mg-mono', 'VS', { width: '92px', height: '92px', borderRadius: '50%', background: 'var(--ink)', color: 'var(--card)', fontWeight: 700, fontSize: '34px', border: '6px solid var(--card)', boxSizing: 'border-box' });
       row.style.position = 'relative';

@@ -10,7 +10,7 @@ a scrubber on each card, a face-cam slot toggle, "Restart all", and a style pane
 ```
 node motion-library/server.js 8765
 ```
-Then open http://localhost:8765/ (also set up in `.claude/launch.json` as `motion-library`).
+Then open http://localhost:8765/ (67 templates in 8 categories; `node motion-library/catalog.mjs` lists them). (also set up in `.claude/launch.json` as `motion-library`).
 
 ## How it works
 
@@ -19,7 +19,7 @@ Then open http://localhost:8765/ (also set up in `.claude/launch.json` as `motio
   frame-accurate export possible.
 - `css/stage.css`: the 1920×1080 (or 1080×1920) stage, themes, backgrounds, card styles, font pairings.
   Graphics use only CSS variables, so every template follows the chosen style.
-- `graphics/*.js`: the templates. `core.js` is the hand-built reference set; `batch-a.js` and `batch-b.js` follow it.
+- `graphics/*.js`: the templates. `core.js` is the hand-built reference set; `batch-a.js` … `batch-e.js` follow it (batch-c holds the graphics modelled on the reference video). New templates take `props` so /edit can fill them with the script's words.
 - `js/app.js`: gallery, tabs, playback, style panel, solo mode.
 
 ## Use / export

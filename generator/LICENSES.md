@@ -11,3 +11,9 @@ Copied from the same jakeschincariol/instagram-agent-skill repository (`ig-reel/
 
 ## Script method (generator/skills/script/SKILL.md)
 The 9-box brief, hook checklist, A/B hook plan, on-screen headline/mute pass, CTA reason line and filming-order shot list are adapted (rewritten, not copied) from Ootto-AI/claude-content-skills (`reel-scripter`, `viral-hook-writer`, `ab-hook-tester`, `on-screen-text-writer`, `cta-writer`, `b-roll-shot-list`, `virality`). License: MIT (checked 12 Dec 2026). Before shipping, paste the repository's LICENSE text here.
+
+## Edit method (generator/skills/edit/SKILL.md, tools/build_edit.mjs)
+The 9:16 safe zone, caption grouping and placement, card timing over a talking head, the check -> snapshot -> render loop and the music/voice rules follow the HyperFrames skills by HeyGen (heygen-com/hyperframes: `hyperframes`, `hyperframes-cli`, `media-use`, `references/types/vertical.md`, `captions.md`, `overlays.md`), rewritten, not copied. License: Apache-2.0 (checked 12 Dec 2026). The job folder, rough-cut rules (last clean take, ~0.1 s gaps, never clip a word) and the self-check list come from the team's own `shorts-editor` skill. HyperFrames itself is used as a tool through `npx hyperframes`, not vendored.
+
+## Edit principles, reference study, cut checks, face framing (TakeOff-Team/claude-shortform-video-editor)
+`references/edit-principles.md` (rewritten from `references/principles.md`, `clipping.md`, `qa.md`), `tools/study.py` (adapted from `tools/study.py`), `tools/verify_cut.py` (adapted from `tools/verify_cut.py`), `tools/face_frames.py` (idea from `tools/face_frames.sh`, extended with labelled crop positions), and the style-memory / storyboard-approval steps in the /edit skill. License: MIT, Copyright (c) 2026 Zach Geleott (checked 12 Dec 2026). That repository credits jakeschincariol/master-skills (MIT) for its audio mastering and caption phrasing rules.
