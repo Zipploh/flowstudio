@@ -15,7 +15,7 @@
     "stories": { "type": "array", "items": { "type": "string" } },
     "provable_claims": { "type": "array", "items": { "type": "string" } },
     "voice": { "type": "object", "properties": { "tone": {"enum":["Calm & expert","Direct & bold","Friendly & warm"]}, "phrases": {"type":"array","items":{"type":"string"}} } },
-    "cta": { "enum": ["Message me","Book a call","Visit my website","Follow me"] },
+    "cta": { "type": "string", "minLength": 2, "maxLength": 40, "description": "The ask, in the founder's language and words. Quiz Q13 offers Message me · Book a call · Visit my website · Follow me, or their own wording." },
     "never_say": { "type": "array", "items": { "type": "string" } },
     "niche": { "type": "object", "properties": { "label": {"type":"string"}, "slug": {"type":"string"}, "queries": {"type":"array","items":{"type":"string"},"minItems":5,"maxItems":8} } },
     "preferences": { "type": "object", "properties": { "liked_angles": {"type":"array","items":{"type":"string"}}, "skipped_angles": {"type":"array","items":{"type":"string"}}, "style_notes": {"type":"array","items":{"type":"string"}} } }

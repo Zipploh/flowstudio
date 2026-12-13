@@ -18,6 +18,8 @@ Every idea is one Instagram Reel: vertical 9:16, 15-60 s, founder talking to cam
 - Answers something a real client of this founder asks or believes (named in `origin`).
 - Only this founder could say it: their story, method, opinion or wording.
 - One clear point, deliverable in 30-60 seconds.
+- Passes the premise test: one sentence names who (this founder's client), what happens to them (the trigger), and what's at stake if they get it wrong. If you can't write that sentence, the idea is a topic, not a Reel.
+- Has at least 2 real turns (something the viewer believed that changes). Fewer, and it gets padded: drop it.
 - CTA matches the founder's choice (Q13).
 - The 2 context ideas differ in source, angle and hook formula.
 
@@ -28,4 +30,5 @@ Every idea is one Instagram Reel: vertical 9:16, 15-60 s, founder talking to cam
 - [ ] Spoken hook ~2 seconds; on-screen text 6 words or fewer.
 - [ ] Fits one Reel: 15-60 s, max 3 key points, filmable by the founder alone with a phone, understandable muted.
 - [ ] Would not work word for word for a competitor.
+- [ ] Premise sentence written; at least 2 real turns.
 - [ ] Outlier idea copies form only; evidence is real or null.

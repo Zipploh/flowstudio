@@ -38,7 +38,7 @@
 
 | # | Întrebare | Opțiuni / exemplu | Tip | Folosit pentru |
 |---|---|---|---|---|
-| 13 | What should viewers do after watching? | Message me · Book a call · Visit my website · Follow me | butoane | CTA |
+| 13 | What should viewers do after watching? | Message me · Book a call · Visit my website · Follow me, or their own words (e.g. "Book an assessment") | butoane + text | CTA, in the profile language |
 | 14 | How should your videos sound? | Calm & expert · Direct & bold · Friendly & warm | butoane | ton |
 | 15 ★ | What should we never say in your videos? | client names, prices, results you can't prove, NDA topics | text | reguli aplicate înainte de idei |
 

@@ -72,7 +72,13 @@ Order in the script: pain + more_pain lead → others_get_wrong / why_you → wh
 Use this shape: HOOK 0-2 s → STAKE (pain) → BODY (one key point per beat, max 3) → PAYOFF (deliver what the hook promised) → CTA → LOOP (echo a hook word). Shorter lengths drop beats as the length table in section 0 says; the objective decides what the payoff and CTA do.
 - Use the founder's `voice.tone` and `voice.phrases`, with contractions and short lines. Nothing they'd have to rehearse. No intro, no "in this video".
 - **CTA**: one ask only. The line before it (`cta_reason`) says why to do it, and that line does more work than the ask. If the CTA is a comment keyword, it must be easy to spell and deliver something that really exists. Otherwise use the profile CTA as is. Never promise what the founder can't send.
-- Read it as if out loud, then cut about 20%.
+- **Every beat turns something.** Before writing a beat, name what changes in the viewer's head ("thinks it's the price → sees it's the follow-up"). A beat that turns nothing gets cut. Two beats with the same turn become one.
+- **Key word last.** Each line ends on its strongest word: "We lost 4 clients to *silence*", not "Silence lost us 4 clients, basically." This counts most in the hook and the last line.
+- **Cut what they already know.** No setup the viewer can guess ("As you know...", "Every business wants clients").
+- **Show it, don't say it.** A line that a real screen, object or gesture can carry moves to the beat's `shot`, and the line gets shorter or goes.
+- **Name test.** Hide the founder's name and read the script: if any coach in the niche could say it, put in their `voice.phrases`, story or method until it's theirs.
+- **Pick the ending.** The last line is one of: an echo of the hook word, a punchline, or an open question. Never a summary of what was just said.
+- Read it as if out loud, then cut about 20%: for each beat ask "can this go?" and remove it if the Reel still makes sense.
 
 ## 4. Time it
 Run `python generator/tools/beats.py <script.txt> --target <target_seconds>` (from the brief; default 25).
@@ -97,6 +103,7 @@ Run `python generator/tools/beats.py <script.txt> --target <target_seconds>` (fr
 ## 7. Humanize and check
 - Run `python generator/tools/humanize.py <script.txt> --report`, then `detect.py`. Rewrite the structural tells it flags by hand.
 - A low SPECIFICITY score when `provable_claims` is empty is expected. Report it, list the real detail the founder could add, and never invent one to raise the score.
+- Run `python generator/tools/scriptlint.py data/scripts/<idea-id>.json` on the finished JSON (card echo, filler words, weak line endings, closing line over 12 words, hook over 20% or cta + loop over 25% of the run time). Fix every FAIL and rerun until PASS.
 - Self-check `rules.md`: nothing from `never_say`, no promises, no invented numbers.
 
 ## 8. Save and report
@@ -104,4 +111,4 @@ Run `python generator/tools/beats.py <script.txt> --target <target_seconds>` (fr
 - Set the idea's status to `chosen` in history.
 - Give a short Romanian summary: the chosen hook and its score, the A/B pair, the length, flags fixed, `null` boxes, and the placeholders the founder must fill.
 
-Method notes adapted from Ootto-AI/claude-content-skills (MIT): reel-scripter, viral-hook-writer, ab-hook-tester, on-screen-text-writer, cta-writer, b-roll-shot-list and virality. See `generator/LICENSES.md`.
+Method notes adapted from Ootto-AI/claude-content-skills (MIT): reel-scripter, viral-hook-writer, ab-hook-tester, on-screen-text-writer, cta-writer, b-roll-shot-list and virality. Writing-craft rules (beat turns, key word last, name test, ending types) adapted from jtydhr88/screenwriting-skills (MIT); the time budget and "can this go?" pass from erduo1998-cell/video-script-builder (MIT). See `generator/LICENSES.md`.

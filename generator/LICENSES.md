@@ -23,3 +23,6 @@ Ideas rewritten, not copied, from its `motion-graphics`, `cinematic-camera`, `ar
 
 ## Plan lint, final review, short-form numbers (OpenMontageInc/OpenMontage)
 License AGPL-3.0: nothing is copied. Only ideas and published figures were used, in our own words and code: the slideshow-risk / variation scoring idea behind `tools/plan_lint.py`, the final self-review idea folded into `tools/critic_gate.py`, and Reels UI margins, caption cue timing and music/sfx levels in `references/edit-principles.md`. (Checked 13 Dec 2026.)
+
+## jtydhr88/screenwriting-skills and erduo1998-cell/video-script-builder
+Writing rules in the /script skill and `references/rules.md` (beat turns, key word last, cut what they know, show-don't-say, name test, ending types, premise test) are rewritten, not copied, from screenwriting-skills (`sw-dialogue`, `sw-scene-craft`, `sw-story-structure`, `sw-premise-theme`). The hook/close time budget, card-copies-voice check and "can this go?" pass in `tools/scriptlint.py` are adapted from video-script-builder (`references/pacing-rules.md`, `taste-principles.md`, `quality-checklist.md`). Both MIT per their READMEs (read 13 Dec 2026). Before shipping, paste each repository's LICENSE text here.
