@@ -10,7 +10,7 @@ a scrubber on each card, a face-cam slot toggle, "Restart all", and a style pane
 ```
 node motion-library/server.js 8765
 ```
-Then open http://localhost:8765/ (75 templates in 11 categories; `node motion-library/catalog.mjs` lists them). (also set up in `.claude/launch.json` as `motion-library`).
+Then open http://localhost:8765/ (125 templates in 11 categories; `node motion-library/catalog.mjs` lists them). (also set up in `.claude/launch.json` as `motion-library`).
 
 ## How it works
 
