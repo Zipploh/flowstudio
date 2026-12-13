@@ -29,7 +29,7 @@ Scores, integer 0-10 each (pass: all >= 8 and average >= 8.5):
 - `restraint`: no glow/neon/gradient wash unless the founder chose it, no restating the spoken sentence on screen, no invented numbers
 
 Write data/edits/demo-physio-runners-2026-12-13-3/output/checks/critic.json exactly as:
-{"critic": "independent", "final_sha256": "01cdd68532318afe5afe2ac270e877bc7008d9abca17be40a1b4ddefbf7cbfdc", "verdict": "pass or revise", "hard_failures": [], "scores": {"hook_frame": 0, "face_framing": 0, "readability": 0, "on_the_word": 0, "motion_causality": 0, "pace": 0, "consistency": 0, "restraint": 0}, "notes": ["beat N (t s): what is wrong and the fix"]}
+{"critic": "independent", "final_sha256": "3c21ab61fc8c13c8ef9a7a7270a9800173f7f389872fbb86bf24e6ab789f36a3", "verdict": "pass or revise", "hard_failures": [], "scores": {"hook_frame": 0, "face_framing": 0, "readability": 0, "on_the_word": 0, "motion_causality": 0, "pace": 0, "consistency": 0, "restraint": 0}, "notes": ["beat N (t s): what is wrong and the fix"]}
 Be strict: a clean but generic edit is an 8 at most. Notes name the beat and the fix.
 A finish.py problem you checked and found harmless (say, a beat "0% heard" because the founder said the line
 in other words): add "waived": {"<the exact problem text>": "why it is fine"}.

@@ -6,6 +6,7 @@
     "fonts": "grotesk"
   },
   "captions": "headline",
+  "headline_style": "clean",
   "beats": [
     {
       "beat": 0,
@@ -19,62 +20,75 @@
       "beat": 2,
       "layout": "card-top",
       "graphic": {
-        "id": "e01-kinetic-quote",
+        "id": "q08-two-signed",
         "props": {
-          "kicker": "SAME WEEK",
-          "text": "Distance ↑ Speed ↑",
-          "key": "Speed ↑"
-        }
+          "a": "+km",
+          "aLabel": "distance",
+          "b": "+speed",
+          "bLabel": "speed"
+        },
+        "lead": 0.6
       }
     },
     {
       "beat": 3,
-      "layout": "face"
+      "layout": "punch"
     },
     {
       "beat": 4,
-      "layout": "punch"
+      "layout": "face"
     },
     {
       "beat": 5,
       "layout": "card-top",
       "graphic": {
-        "id": "e03-big-number",
+        "id": "q03-one-big-digit",
         "props": {
-          "value": "1",
-          "caption": "change per week",
-          "sub": ""
+          "big": "1",
+          "text": "change per week",
+          "key": "week"
         },
-        "lead": 0.8
+        "lead": 0.6
       }
     },
     {
       "beat": 6,
-      "layout": "punch"
+      "layout": "card-top",
+      "graphic": {
+        "id": "q02-times-per",
+        "props": {
+          "num": "2",
+          "mult": "x",
+          "unit": "week",
+          "label": "calf training"
+        },
+        "lead": 0.6
+      }
     },
     {
       "beat": 7,
       "layout": "graphic",
       "graphic": {
-        "id": "e01-kinetic-quote",
+        "id": "o05-versus",
         "props": {
-          "kicker": "THE FIX",
-          "text": "Load > rest",
-          "key": "Load"
-        }
+          "a": "Load",
+          "sign": ">",
+          "b": "Rest"
+        },
+        "lead": 0.5
       }
     },
     {
       "beat": 8,
       "layout": "card-top",
       "graphic": {
-        "id": "e03-big-number",
+        "id": "q05-number-label-row",
         "props": {
-          "value": "6",
-          "caption": "marathons run",
-          "sub": ""
+          "num": "6",
+          "label": "marathons",
+          "sub": "I've run"
         },
-        "lead": 0.8
+        "lead": 0.6
       }
     },
     {

@@ -19,7 +19,7 @@
 //   "headline_style": "clean" | "pill" | "box", "headline_size": 96,   // headline card look (default clean, 96 px)       // headline = the script's on-screen cards
 //   "music":    { "file": "input/music/x.mp3", "volume": 0.12, "start": 0 } | null,
 //   "beats": [
-//     { "beat": 0, "layout": "face" | "punch" | "card-top" | "graphic" | "broll",
+//     { "beat": 0, "layout": "face" | "punch" | "card-top" | "graphic" | "overlay" | "broll",   // overlay = text graphic straight on the face video, no card, no background
 //       "graphic": { "id": "e03-big-number", "props": { ... }, "lead": 0.5 }, // card-top / graphic; lead = seconds skipped into its animation
 //       "broll":   { "file": "input/broll/x.mp4", "in": 0, "rate": 1.5 },    // broll (image or video)
 //       "headline": true,                                                   // default: on, except card-top / graphic
@@ -35,7 +35,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, '..', '..');
 const ML = path.join(ROOT, 'motion-library');
 const W = 1080, H = 1920;
-const LAYOUTS = ['face', 'punch', 'card-top', 'graphic', 'broll'];
+const LAYOUTS = ['face', 'punch', 'card-top', 'graphic', 'overlay', 'broll'];
+const HAS_GRAPHIC = l => l === 'card-top' || l === 'graphic' || l === 'overlay';
 const FONTS = {            // motion-library pairing -> fonts HyperFrames bundles
   chakra: ['Montserrat', 'Inter'], grotesk: ['Inter', 'Inter'], condensed: ['Oswald', 'Inter'],
   serif: ['Playfair Display', 'Inter'], unbounded: ['Archivo Black', 'Inter'],
@@ -132,17 +133,17 @@ for (const b of beatsTimed) {
   const layout = LAYOUTS.includes(pb.layout) ? pb.layout : 'face';
   const start = r3(b.out_start), dur = r3(b.out_end - b.out_start);
 
-  if ((layout === 'card-top' || layout === 'graphic') && pb.graphic) {
+  if (HAS_GRAPHIC(layout) && pb.graphic) {
     const def = catalog.find(d => d.id === pb.graphic.id);
     if (!def) problems.push(`beat ${b.beat}: no motion graphic "${pb.graphic.id}"`);
     else {
       const id = `g${gi++}`;
       const cls = layout === 'card-top' ? 'vertical face' : 'vertical';
-      els.push(`<div id="${id}" class="clip mg-host ${layout}" data-start="${start}" data-duration="${dur}" data-track-index="2" data-layout-allow-overflow style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:${layout === 'graphic' ? 6 : 5};"><div class="mg-wrap ${cls}" data-colour="${esc(theme.colour)}" data-bg="${layout === 'graphic' ? esc(theme.bg) : 'none'}" data-card="${esc(theme.card)}"></div></div>`);
+      els.push(`<div id="${id}" class="clip mg-host ${layout}" data-start="${start}" data-duration="${dur}" data-track-index="2" data-layout-allow-overflow style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:${layout === 'graphic' ? 6 : 5};"><div class="mg-wrap ${cls}" data-colour="${esc(theme.colour)}" data-bg="${layout === 'graphic' ? esc(theme.bg) : 'none'}" data-card="${layout === 'overlay' ? 'none' : esc(theme.card)}"></div></div>`);
       scripts.push(`mountGraphic(${JSON.stringify(id)}, ${JSON.stringify(def.id)}, ${JSON.stringify(pb.graphic.props || {})}, ${start}, ${dur}, ${pb.graphic.lead ?? 0.5});`);
       timeline.tracks.graphics.push({ id, beat: b.beat, template: def.id, layout, start, end: r3(start + dur), props: pb.graphic.props || {} });
     }
-  } else if (layout === 'card-top' || layout === 'graphic') problems.push(`beat ${b.beat}: layout ${layout} needs a graphic`);
+  } else if (HAS_GRAPHIC(layout)) problems.push(`beat ${b.beat}: layout ${layout} needs a graphic`);
 
   if (layout === 'broll') {
     if (!pb.broll || !pb.broll.file || !fs.existsSync(P(pb.broll.file))) problems.push(`beat ${b.beat}: B-roll file missing (${pb.broll && pb.broll.file})`);
@@ -159,7 +160,7 @@ for (const b of beatsTimed) {
     }
   }
 
-  const wantHeadline = pb.headline ?? !(layout === 'card-top' || layout === 'graphic');
+  const wantHeadline = pb.headline ?? !HAS_GRAPHIC(layout);
   if (wantHeadline && b.on_screen && (captions === 'headline' || captions === 'both')) {
     const id = `h${hi++}`;
     els.push(`<div id="${id}" class="clip headline" data-start="${start}" data-duration="${dur}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:8;"><div class="hl-box" data-style="${hlStyle}"><span class="hl-text">${emphasise(b.on_screen, b.emphasis)}</span></div></div>`);
@@ -227,11 +228,12 @@ const html = `<!doctype html>
   .mg-host .mg-stage { left: 0; top: 0; }
   .mg-host.card-top .mg-stage { background: var(--bg); }
   .mg-host.card-top .mg-bg, .mg-host .mg-face { display: none; }
+  .mg-host.overlay .mg-stage, .mg-host.overlay .mg-card { background: transparent; box-shadow: none; }
   .vertical .mg-card { top: 290px; }
   .vertical.face .mg-card { bottom: 1000px; }
   .headline { pointer-events: none; }
   /* headline cards, centred (Reels buttons sit lower right, the top band is clear on both sides) */
-  .hl-box { position: absolute; left: 90px; right: 90px; top: 300px; display: flex; justify-content: center; text-align: center; }
+  .hl-box { position: absolute; left: 90px; right: 90px; top: 236px; display: flex; justify-content: center; text-align: center; }
   .hl-text { display: inline-block; max-width: 900px; box-sizing: border-box; text-align: center; color: #fff; font: 800 ${hlSize}px/1.02 '${fh}', sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
   .hl-text .em { color: var(--accent); }
   .hl-box[data-style="box"] .hl-text { padding: 20px 34px; border-radius: 24px; background: rgba(8, 10, 9, 0.80); }

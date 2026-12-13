@@ -48,7 +48,7 @@
       {
         "id": "v4",
         "beat": 3,
-        "layout": "face",
+        "layout": "punch",
         "file": "work/talking-head.mp4",
         "start": 5.8,
         "end": 7.4,
@@ -58,7 +58,7 @@
       {
         "id": "v5",
         "beat": 4,
-        "layout": "punch",
+        "layout": "face",
         "file": "work/talking-head.mp4",
         "start": 7.4,
         "end": 8.733,
@@ -88,7 +88,7 @@
       {
         "id": "v8",
         "beat": 6,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 11.7,
         "end": 13.9,
@@ -170,53 +170,68 @@
       {
         "id": "g0",
         "beat": 2,
-        "template": "e01-kinetic-quote",
+        "template": "q08-two-signed",
         "layout": "card-top",
         "start": 3.2,
         "end": 5.8,
         "props": {
-          "kicker": "SAME WEEK",
-          "text": "Distance ↑ Speed ↑",
-          "key": "Speed ↑"
+          "a": "+km",
+          "aLabel": "distance",
+          "b": "+speed",
+          "bLabel": "speed"
         }
       },
       {
         "id": "g1",
         "beat": 5,
-        "template": "e03-big-number",
+        "template": "q03-one-big-digit",
         "layout": "card-top",
         "start": 8.733,
         "end": 11.7,
         "props": {
-          "value": "1",
-          "caption": "change per week",
-          "sub": ""
+          "big": "1",
+          "text": "change per week",
+          "key": "week"
         }
       },
       {
         "id": "g2",
-        "beat": 7,
-        "template": "e01-kinetic-quote",
-        "layout": "graphic",
-        "start": 13.9,
-        "end": 16.233,
+        "beat": 6,
+        "template": "q02-times-per",
+        "layout": "card-top",
+        "start": 11.7,
+        "end": 13.9,
         "props": {
-          "kicker": "THE FIX",
-          "text": "Load > rest",
-          "key": "Load"
+          "num": "2",
+          "mult": "x",
+          "unit": "week",
+          "label": "calf training"
         }
       },
       {
         "id": "g3",
+        "beat": 7,
+        "template": "o05-versus",
+        "layout": "graphic",
+        "start": 13.9,
+        "end": 16.233,
+        "props": {
+          "a": "Load",
+          "sign": ">",
+          "b": "Rest"
+        }
+      },
+      {
+        "id": "g4",
         "beat": 8,
-        "template": "e03-big-number",
+        "template": "q05-number-label-row",
         "layout": "card-top",
         "start": 16.233,
         "end": 18.633,
         "props": {
-          "value": "6",
-          "caption": "marathons run",
-          "sub": ""
+          "num": "6",
+          "label": "marathons",
+          "sub": "I've run"
         }
       }
     ],
@@ -255,14 +270,6 @@
       },
       {
         "id": "h4",
-        "beat": 6,
-        "text": "Calves × 2 / week",
-        "emphasis": "2",
-        "start": 11.7,
-        "end": 13.9
-      },
-      {
-        "id": "h5",
         "beat": 9,
         "text": "Book a call",
         "emphasis": "call",
@@ -270,7 +277,7 @@
         "end": 19.7
       },
       {
-        "id": "h6",
+        "id": "h5",
         "beat": 10,
         "text": "Never the SHINS",
         "emphasis": "SHINS",
