@@ -14,32 +14,11 @@
       "source": "vercel-labs/skills",
       "sourceType": "github"
     },
-    "hyperframes": {
-      "commit": "99b2a08ab569cfdd64d69a440c3ea4418da9a45f",
-      "computedHash": "4538fb1f9dd34f7be278395b956562f699a58fea7f67bfe5ee5da1653741f8bd",
-      "skillPath": "skills/hyperframes/SKILL.md",
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github"
-    },
-    "hyperframes-cli": {
-      "commit": "99b2a08ab569cfdd64d69a440c3ea4418da9a45f",
-      "computedHash": "2746c9df77fcba4d67f24a2eab498b4a82f928d06fa137c33bab7feb81d95891",
-      "skillPath": "skills/hyperframes-cli/SKILL.md",
-      "source": "heygen-com/hyperframes",
-      "sourceType": "github"
-    },
     "karpathy-guidelines": {
       "commit": "2c606141936f1eeef17fa3043a72095b4765b9c2",
       "computedHash": "e64131803b0a34b8c39afc11338a74f8305cf8f69f750620bdf6cb38f6865c52",
       "skillPath": "skills/karpathy-guidelines/SKILL.md",
       "source": "multica-ai/andrej-karpathy-skills",
-      "sourceType": "github"
-    },
-    "media-use": {
-      "commit": "99b2a08ab569cfdd64d69a440c3ea4418da9a45f",
-      "computedHash": "da0f1d1427633d542b363ff9649f1c5bee57e4c7b7ebe5becab5e0c6e6d8cbf2",
-      "skillPath": "skills/media-use/SKILL.md",
-      "source": "heygen-com/hyperframes",
       "sourceType": "github"
     }
   },

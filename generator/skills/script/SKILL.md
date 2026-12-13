@@ -83,7 +83,6 @@ Run `python generator/tools/beats.py <script.txt> --target <target_seconds>` (fr
 
 ## 5. On-screen text = headlines, not a transcript
 - Each card is the headline of its beat, 6 words or fewer (or `null`). Never repeat the spoken line word for word.
-- **Give the editor something to show**: at least 2 beats (in a 20-30 s Reel) carry a concrete, showable thing: a number the founder can stand behind, 2-4 steps, a before/after, "by hand vs automatic", a real source (article or quote the founder can link), a tool they actually use. The /edit graphics show that thing instead of repeating the sentence, so name it in the beat's words. Never invent a source, quote or figure for it.
 - `emphasis` is the one word in the card to punch with bold or colour.
 - **Mute pass**: read only the cards, in order. If the Reel doesn't make sense from them alone, rewrite the cards that fail and say which ones.
 - Keep cards inside the safe zone (1080x1920: y 230-1440, right 230 px clear). The hook card goes up at frame 0-1.6 s, never at the bottom.

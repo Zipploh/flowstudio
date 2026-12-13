@@ -1,5 +1,6 @@
 // FlowStudio discovery quiz: 15 questions in 5 steps (plan/quiz-discovery.md).
 // Only 3 are required (2, 7, 15): the minimum for safe ideas.
+import { localModeration } from "../lib/moderation.js";
 
 export const CODE_LINES = [
   "import { discovery, profile } from '@flow/core';",
@@ -256,26 +257,17 @@ export function getLocalFormatError(question, rawValue) {
   return "";
 }
 
-// Local answer check (no backend needed). Catches keyboard mashing and filler.
+// Local answer check (no backend needed): explicit language, keyboard mashing
+// and filler. The AI check (lib/ai.js validateAnswers) runs after it.
 export function checkAnswer(question, answer) {
   const text = String(answer || "").trim();
   if (!text || question.type === "choice" || question.type === "url") {
     return { ok: true, reason: "" };
   }
-  if (/(.)\1{5,}/.test(text)) {
-    return { ok: false, reason: "That looks like repeated characters. Please write a real answer." };
-  }
-  const words = text.split(/\s+/).filter(Boolean);
-  const mashed = words.filter(
-    (w) => w.length >= 6 && /^[a-z]+$/i.test(w) && !/[aeiouy]/i.test(w)
-  );
-  if (mashed.length > 0 && mashed.length >= words.length / 2) {
-    return { ok: false, reason: "We couldn't understand that. Please write it in plain words." };
-  }
-  if (/^(asdf|qwer|test|n\/?a|none|idk|nothing|-+|\.+)$/i.test(text) && question.required) {
-    return { ok: false, reason: "This one matters for your ideas. Please give a real answer." };
-  }
-  return { ok: true, reason: "" };
+  return localModeration(text, {
+    required: Boolean(question.required),
+    listsBannedWords: question.key === "q15_neverSay",
+  });
 }
 
 function splitList(text) {
@@ -298,6 +290,19 @@ function slugify(text) {
 
 // Builds the client profile in the shape of generator/references/profile.schema.json.
 // niche.label / slug / queries are left empty: the ideas backend fills them.
+// The quiz has no "business name" question: take it from the one-line
+// description ("FitFlow — 8-week coaching…", "Acme helps…") or the website.
+export function guessBusinessName(answers) {
+  const a = pickKnownAnswers(answers || {});
+  const line = a.q2_whatYouDo.trim();
+  const m = line.match(/^([A-Z0-9][\w&.'’-]*(?:\s+[A-Z0-9][\w&.'’-]*){0,2})\s*(?:—|–|-|:|,|\bis\b|\bhelps\b|\bmakes\b|\bbuilds\b)/);
+  if (m && !/^(I|We|My|Our|The|A|An)$/i.test(m[1])) return m[1].trim();
+  const site = a.q1_website.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+  const label = site.split(/[./]/)[0];
+  if (label) return label.charAt(0).toUpperCase() + label.slice(1);
+  return "";
+}
+
 export function buildProfile(answers) {
   const a = pickKnownAnswers(answers);
   const t = (k) => a[k].trim();
@@ -317,6 +322,7 @@ export function buildProfile(answers) {
     language: "en",
     website,
     business: {
+      name: guessBusinessName(answers),
       one_liner: t("q2_whatYouDo"),
       difference: t("q3_difference"),
       services: [],
@@ -342,7 +348,7 @@ export function legacyBrief(answers) {
   const a = pickKnownAnswers(answers);
   const t = (k) => a[k].trim();
   return {
-    q1_businessName: "",
+    q1_businessName: guessBusinessName(answers),
     q2_industry: "",
     q3_productOrService: t("q2_whatYouDo"),
     q4_differentiator: t("q3_difference"),

@@ -696,3 +696,33 @@
     padding: 12px 14px;
   }
 }
+/* Phones: keep the feature names visible while swiping through the plans. */
+@media (max-width: 768px) {
+  .pricing-matrix {
+    min-width: 640px;
+  }
+
+  .matrix-corner,
+  .matrix-feature-cell {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    width: 150px;
+    background: #07100b;
+    box-shadow: 6px 0 12px -6px rgba(0, 0, 0, 0.8);
+  }
+
+  .matrix-feature-keyword {
+    font-size: 0.8rem;
+  }
+
+  .matrix-scroll {
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .matrix-plan-th {
+    scroll-snap-align: start;
+    scroll-margin-left: 150px;
+  }
+}

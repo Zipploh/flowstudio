@@ -354,7 +354,7 @@ function Prices() {
             Choose the Right Plan for <span>FlowStudio</span>
           </h1>
           <p className="prices-subtitle">
-            Hover any keyword in the first column to reveal full details.
+            Hover or tap any keyword in the first column to reveal full details.
           </p>
 
           <div
@@ -392,7 +392,7 @@ function Prices() {
                       <span className="matrix-corner-kicker">Features</span>
                       <span className="matrix-corner-title">Plan Matrix</span>
                       <p className="matrix-corner-note">
-                        Hover a keyword for details
+                        Hover or tap a keyword for details
                       </p>
                     </div>
                   </th>

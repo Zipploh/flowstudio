@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
 import "./ProfileSummary.css";
-import { buildProfile } from "./discoveryQuiz";
+import IdeaPool from "../components/IdeaPool";
+import { guessBusinessName, buildProfile } from "./discoveryQuiz";
 
 const IDEA_COLORS = [
   ["#4ade80", "#22c55e"],
@@ -20,14 +21,6 @@ function getStoredProfile() {
     return null;
   }
 }
-
-const CODE_LINES = [
-  "import { flowEngine, creativeDirector } from '@flow/core';",
-  "const dna = await creativeDirector.synthesize({ source: 'flow_user_brief' });",
-  "NARRATIVE_SYNTH: Distilling audience psychology & brand voice [OK]",
-  "CONCEPT_GEN: Interactive concepts & live pacing ready [READY]",
-  "status: 200 OK | profile_summary: active",
-];
 
 const PACING_MODES = [
   { id: "fast", label: "Fast Cut (15s)" },
@@ -112,13 +105,13 @@ function GuardrailBox({ label, text, variant }) {
     !isLong || expanded ? clean : `${clean.slice(0, 180).trim()}…`;
 
   return (
-    <div className={`ps-guardrail-box ${variant}`}>
-      <div className="ps-guardrail-head">
+    <div className={`acc-guard ${variant}`}>
+      <div className="acc-guard-head">
         <span>{label}</span>
         {isLong && (
           <button
             type="button"
-            className="ps-guardrail-toggle"
+            className="acc-guard-toggle"
             onClick={() => setExpanded((prev) => !prev)}
           >
             {expanded ? "Show less" : "Read more"}
@@ -130,8 +123,9 @@ function GuardrailBox({ label, text, variant }) {
   );
 }
 
-function buildBrandSynthesis(answers, userName, remixSeed = 0) {
-  const brand = answers.q1_businessName?.trim() || `${userName}'s Brand`;
+function buildBrandSynthesis(answers, userName, remixSeed = 0, knownName = "") {
+  const brand =
+    answers.q1_businessName?.trim() || knownName.trim() || `${userName}'s Brand`;
   const industry = answers.q2_industry?.trim() || "digital commerce";
   const offer =
     answers.q3_productOrService?.trim() || "your flagship product or service";
@@ -265,7 +259,6 @@ function buildBrandSynthesis(answers, userName, remixSeed = 0) {
 
 function ProfileSummary() {
   const navigate = useNavigate();
-  const canvasRef = useRef(null);
 
   const [user, setUser] = useState(() => getStoredUser());
   const [answers, setAnswers] = useState(() => getStoredBrief());
@@ -275,8 +268,6 @@ function ProfileSummary() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [pacing, setPacing] = useState("fast");
   const [remixSeed, setRemixSeed] = useState(0);
-  const [spotlight, setSpotlight] = useState({ x: 50, y: 12 });
-  const [cardTilts, setCardTilts] = useState({});
   const [ideasState, setIdeasState] = useState(() =>
     getStoredProfile()?.business?.one_liner
       ? { status: "loading", ideas: [], generator: "", error: "" }
@@ -457,84 +448,59 @@ function ProfileSummary() {
     };
   }, []);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-
-    const resizeCanvas = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
-
-    const fontSize = 11;
-    const columns = Math.ceil(canvas.width / 36);
-
-    const streamStates = Array.from({ length: columns }, () => {
-      const line = CODE_LINES[Math.floor(Math.random() * CODE_LINES.length)];
-      return {
-        x: Math.random() * canvas.width,
-        y: Math.random() * -canvas.height,
-        speed: 0.45 + Math.random() * 0.7,
-        line,
-        charIdx: 0,
-        opacity: 0.04 + Math.random() * 0.06,
-      };
-    });
-
-    let animationId;
-    const draw = () => {
-      ctx.fillStyle = "rgba(2, 4, 3, 0.25)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.font = `${fontSize}px monospace`;
-
-      streamStates.forEach((s) => {
-        ctx.fillStyle = `rgba(74, 222, 128, ${s.opacity})`;
-        ctx.fillText(s.line.substring(0, s.charIdx + 1), s.x, s.y);
-
-        s.y += s.speed;
-        if (Math.random() > 0.78) {
-          s.charIdx = (s.charIdx + 1) % s.line.length;
-        }
-
-        if (s.y > canvas.height) {
-          s.y = Math.random() * -140 - 40;
-          s.x = Math.random() * canvas.width;
-          s.line = CODE_LINES[Math.floor(Math.random() * CODE_LINES.length)];
-          s.charIdx = 0;
-          s.speed = 0.45 + Math.random() * 0.7;
-          s.opacity = 0.04 + Math.random() * 0.06;
-        }
-      });
-
-      animationId = requestAnimationFrame(draw);
-    };
-
-    draw();
-
-    return () => {
-      window.removeEventListener("resize", resizeCanvas);
-      cancelAnimationFrame(animationId);
-    };
-  }, []);
-
   const userName = resolveUserName(user);
-  const synthesis = useMemo(
-    () => buildBrandSynthesis(answers, userName, remixSeed),
-    [answers, userName, remixSeed]
-  );
+  // Business name: the quiz profile, else the company given at sign-up.
+  const knownBusinessName = useMemo(() => {
+    let fromProfile = getStoredProfile()?.business?.name || "";
+    if (!fromProfile) {
+      // Profiles saved before the name was kept: work it out from the answers.
+      try {
+        fromProfile = guessBusinessName(
+          JSON.parse(localStorage.getItem("flow_discovery_answers") || "{}")
+        );
+      } catch {
+        fromProfile = "";
+      }
+    }
+    const fromSignup = user?.company?.name || "";
+    return fromProfile || (fromSignup !== "FLOW Studio" ? fromSignup : "");
+  }, [user]);
+  const [poolProfile, setPoolProfile] = useState(() => getStoredProfile());
+  // The AI's reading of the answers (UserProfile → /api/ai profile) replaces
+  // the template text; without it the template is built from the answers.
+  const synthesis = useMemo(() => {
+    const base = buildBrandSynthesis(answers, userName, remixSeed, knownBusinessName);
+    const ai = poolProfile?.summary;
+    if (!ai?.paragraph) return base;
+    const neverSay = (poolProfile.never_say || []).join(", ");
+    return {
+      ...base,
+      brand: poolProfile.business?.name || base.brand,
+      summaryParagraph: ai.paragraph,
+      pillars: ai.pillars?.length === 4 ? ai.pillars : base.pillars,
+      avoid: neverSay || base.avoid,
+      interpreted: true,
+    };
+  }, [answers, userName, remixSeed, knownBusinessName, poolProfile]);
+  // Suggestions built from the Idea Pool answers; they replace today's 3
+  // ideas until the user switches back.
+  const [poolSuggestions, setPoolSuggestions] = useState(null);
+  const [dismissedPool, setDismissedPool] = useState(null);
+  const poolActive = Boolean(poolSuggestions) && dismissedPool !== poolSuggestions;
 
   const ideaCards = useMemo(
     () =>
-      ideasState.ideas.map((idea, k) => {
+      (poolActive ? poolSuggestions.ideas.map((c) => c.idea) : ideasState.ideas).map((idea, k) => {
         const [c1, c2] = IDEA_COLORS[k % IDEA_COLORS.length];
         return {
           id: idea.id,
           category: idea.source,
           tag: `Idea 0${k + 1} • ${
-            idea.source === "outlier" ? "Working on YouTube" : "From your answers"
+            idea.source === "pool"
+              ? idea.angle
+              : idea.source === "outlier"
+              ? "Working on YouTube"
+              : "From your answers"
           }`,
           title: idea.title,
           styleBadge: idea.hook_formula,
@@ -549,13 +515,13 @@ function ProfileSummary() {
           idea,
         };
       }),
-    [ideasState.ideas, remixSeed]
+    [ideasState.ideas, remixSeed, poolActive, poolSuggestions]
   );
 
   const visibleIdeas = useMemo(() => {
-    if (activeFilter === "all") return ideaCards;
+    if (poolActive || activeFilter === "all") return ideaCards;
     return ideaCards.filter((item) => item.category === activeFilter);
-  }, [ideaCards, activeFilter]);
+  }, [ideaCards, activeFilter, poolActive]);
 
   const activeConcept = useMemo(
     () => ideaCards.find((item) => item.id === selectedIdeaId) || ideaCards[0],
@@ -564,33 +530,6 @@ function ProfileSummary() {
 
   const activePacingLabel =
     PACING_MODES.find((m) => m.id === pacing)?.label || "Fast Cut (15s)";
-
-  const handleMouseMove = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    setSpotlight({ x, y });
-  };
-
-  const handleCardMouseMove = (e, ideaId) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width - 0.5;
-    const py = (e.clientY - rect.top) / rect.height - 0.5;
-    setCardTilts((prev) => ({
-      ...prev,
-      [ideaId]: {
-        rx: (-py * 8).toFixed(2),
-        ry: (px * 8).toFixed(2),
-      },
-    }));
-  };
-
-  const handleCardMouseLeave = (ideaId) => {
-    setCardTilts((prev) => ({
-      ...prev,
-      [ideaId]: { rx: 0, ry: 0 },
-    }));
-  };
 
   const handleSelectIdea = (idea) => {
     const enrichedConcept = {
@@ -615,112 +554,115 @@ function ProfileSummary() {
   };
 
   return (
-    <main
-      className="ps-page"
-      onMouseMove={handleMouseMove}
-      style={{
-        "--spot-x": `${spotlight.x}%`,
-        "--spot-y": `${spotlight.y}%`,
-      }}
-    >
-      <canvas ref={canvasRef} className="ps-canvas" />
-      <div className="ps-vignette" aria-hidden="true" />
+    <main className="acc-page">
+      <div className="acc-container">
+        <header className="acc-header">
+          <div>
+            <h1 className="acc-title">Account</h1>
+            <p className="acc-subtitle">Your brand profile and today's video ideas</p>
+          </div>
+          <div className="acc-header-actions">
+            <button type="button" className="acc-btn-secondary" onClick={() => navigate("/prices")}>
+              Explore Plans
+            </button>
+            <button type="button" className="acc-btn-primary" onClick={handleOpenStudio}>
+              Open Studio →
+            </button>
+          </div>
+        </header>
 
-      <div className="ps-container">
-        <header className="ps-conclusion-card">
-          <div className="ps-conclusion-top">
-            <div className="ps-identity">
-              <div className="ps-avatar" aria-hidden="true">
-                {synthesis.brand.charAt(0).toUpperCase()}
-              </div>
-              <div className="ps-identity-text">
-                <h1 className="ps-title">{synthesis.brand}</h1>
-                <p className="ps-owner-line">
-                  Prepared for <strong>{userName}</strong>
-                  {user?.email ? ` • ${user.email}` : ""}
-                </p>
-              </div>
+        {dbSyncError && (
+          <p className="acc-note is-warning" role="alert">
+            {dbSyncError}
+          </p>
+        )}
+
+        <section className="acc-card acc-profile" aria-label="Brand profile">
+          <div className="acc-identity">
+            <div className="acc-avatar" aria-hidden="true">
+              {synthesis.brand.charAt(0).toUpperCase()}
             </div>
+            <div className="acc-identity-text">
+              <h2>{synthesis.brand}</h2>
+              <p>
+                Prepared for <strong>{userName}</strong>
+                {user?.email ? ` · ${user.email}` : ""}
+              </p>
+            </div>
+            <span className="acc-badge">
+              {synthesis.interpreted ? "Profile ready · AI" : "Profile ready"}
+            </span>
           </div>
 
-          {dbSyncError && (
-            <div className="ps-guardrail-box is-negative" role="alert">
-              <div className="ps-guardrail-head">
-                <span>Database Sync Warning</span>
-              </div>
-              <p>{dbSyncError}</p>
+          <div className="acc-block">
+            <span className="acc-label">Profile conclusion</span>
+            <p className="acc-conclusion">{synthesis.summaryParagraph}</p>
+          </div>
+
+          {(synthesis.assets || synthesis.avoid) && (
+            <div className="acc-grid-2">
+              <GuardrailBox label="Assets ready" text={synthesis.assets} variant="is-positive" />
+              <GuardrailBox label="Avoid" text={synthesis.avoid} variant="is-negative" />
             </div>
           )}
 
-          <div className="ps-executive-box">
-            <span className="ps-section-kicker">Profile Conclusion</span>
-            <p className="ps-conclusion-text">{synthesis.summaryParagraph}</p>
-
-            {(synthesis.assets || synthesis.avoid) && (
-              <div className="ps-guardrails-grid">
-                <GuardrailBox
-                  label="Assets Ready"
-                  text={synthesis.assets}
-                  variant="is-positive"
-                />
-                <GuardrailBox
-                  label="Avoid"
-                  text={synthesis.avoid}
-                  variant="is-negative"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="ps-pillars-grid">
+          <div className="acc-pillars">
             {synthesis.pillars.map((pillar) => (
-              <div className="ps-pillar-card" key={pillar.label}>
-                <span className="ps-pillar-label">{pillar.label}</span>
+              <div className="acc-pillar" key={pillar.label}>
+                <span className="acc-label">{pillar.label}</span>
                 <strong>{pillar.value}</strong>
                 <p>{pillar.detail}</p>
               </div>
             ))}
           </div>
-        </header>
+        </section>
 
-        <section className="ps-ideas-section" aria-label="Recommended project ideas">
-          <div className="ps-ideas-toolbar">
+        <IdeaPool
+          profile={poolProfile}
+          onProfileChange={setPoolProfile}
+          brand={synthesis.brand}
+          apiIdeas={ideasState.ideas}
+          onUse={handleSelectIdea}
+          onSuggestions={setPoolSuggestions}
+        />
+
+        <section className="acc-ideas" aria-label="Ideas for today">
+          <div className="acc-section-head">
             <div>
-              <span className="ps-section-kicker">
-                Ideas for today • from your answers and what works this week
-              </span>
               <h2>Here are 3 ideas for today's video</h2>
+              <p>
+                {poolActive
+                  ? "Built from what you picked in the Idea Pool, with a collage plan for each"
+                  : "From your answers and what works this week"}
+              </p>
             </div>
-
-            <div className="ps-toolbar-controls">
-              <div
-                className="ps-filter-group"
-                role="group"
-                aria-label="Filter concepts"
-              >
-                {[
-                  { id: "all", label: `All (${ideaCards.length})` },
-                  { id: "quiz", label: "From your answers" },
-                  { id: "outlier", label: "Working on YouTube" },
-                ].map((tab) => (
+            <div className="acc-toolbar">
+              <div className="acc-segment" role="group" aria-label="Filter ideas">
+                {(poolActive
+                  ? [{ id: "all", label: `Idea Pool (${ideaCards.length})` }]
+                  : [
+                      { id: "all", label: `All (${ideaCards.length})` },
+                      { id: "quiz", label: "From your answers" },
+                      { id: "outlier", label: "Working on YouTube" },
+                    ]
+                ).map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
-                    className={`ps-filter-btn ${
-                      activeFilter === tab.id ? "is-active" : ""
-                    }`}
+                    className={poolActive || activeFilter === tab.id ? "is-active" : ""}
+                    aria-pressed={poolActive || activeFilter === tab.id}
                     onClick={() => setActiveFilter(tab.id)}
                   >
                     {tab.label}
                   </button>
                 ))}
               </div>
-
               <button
                 type="button"
-                className="ps-btn-secondary ps-remix-btn"
+                className="acc-btn-secondary"
                 disabled={ideasState.status === "loading"}
                 onClick={() => {
+                  if (poolActive) setDismissedPool(poolSuggestions);
                   setIdeasState((prev) => ({ ...prev, status: "loading", error: "" }));
                   setRemixSeed((prev) => prev + 1);
                 }}
@@ -730,24 +672,41 @@ function ProfileSummary() {
             </div>
           </div>
 
-          {activeConcept && (
-            <div className="ps-live-bar">
-              <div className="ps-live-bar-info">
-                <span className="ps-pulse-dot" aria-hidden="true" />
-                <span>
-                  Active Concept: <strong>{activeConcept.title}</strong> •{" "}
-                  <span className="ps-accent-text">{activePacingLabel}</span>
-                </span>
-              </div>
+          {poolSuggestions && (
+            <div className={`acc-pool-bar ${poolActive ? "" : "is-off"}`}>
+              <span className="acc-pool-label">
+                {poolActive ? "From your Idea Pool" : "Your Idea Pool picks are ready"}
+              </span>
+              {poolActive && (
+                <ol className="acc-pool-steps">
+                  {poolSuggestions.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              )}
+              <button
+                type="button"
+                className="acc-link-btn"
+                onClick={() => setDismissedPool(poolActive ? poolSuggestions : null)}
+              >
+                {poolActive ? "Show today's ideas instead" : "Use my Idea Pool answers →"}
+              </button>
+            </div>
+          )}
 
-              <div className="ps-pacing-pills">
+          {activeConcept && (
+            <div className="acc-active-bar">
+              <span className="acc-active-info">
+                <span className="acc-dot" aria-hidden="true" />
+                Active: <strong>{activeConcept.title}</strong>
+              </span>
+              <div className="acc-segment is-small" role="group" aria-label="Pacing">
                 {PACING_MODES.map((mode) => (
                   <button
                     key={mode.id}
                     type="button"
-                    className={`ps-pacing-pill ${
-                      pacing === mode.id ? "is-active" : ""
-                    }`}
+                    className={pacing === mode.id ? "is-active" : ""}
+                    aria-pressed={pacing === mode.id}
                     onClick={() => setPacing(mode.id)}
                   >
                     {mode.label}
@@ -757,116 +716,135 @@ function ProfileSummary() {
             </div>
           )}
 
-          {ideasState.status === "loading" && (
-            <p className="ps-ideas-status" role="status">
-              Building 3 ideas from your answers...
-            </p>
-          )}
-          {ideasState.status === "error" && (
-            <div className="ps-guardrail-box is-negative" role="alert">
-              <p>{ideasState.error}</p>
+          {!poolActive && ideasState.status === "loading" && (
+            <div className="acc-ideas-grid" aria-busy="true">
+              {[0, 1, 2].map((k) => (
+                <div key={k} className="acc-idea is-skeleton">
+                  <div className="acc-idea-art" />
+                  <div className="acc-idea-body">
+                    <span className="acc-skel" />
+                    <span className="acc-skel is-wide" />
+                    <span className="acc-skel" />
+                  </div>
+                </div>
+              ))}
+              <p className="acc-sr-only" role="status">
+                Building 3 ideas from your answers...
+              </p>
             </div>
           )}
+          {!poolActive && ideasState.status === "error" && (
+            <p className="acc-note is-warning" role="alert">
+              {ideasState.error}
+            </p>
+          )}
 
-          <div className="ps-ideas-grid">
-            {visibleIdeas.map((idea, index) => {
-              const isSelected = selectedIdeaId === idea.id;
-              const tilt = cardTilts[idea.id] || { rx: 0, ry: 0 };
-
-              return (
-                <article
-                  key={`${idea.id}-${remixSeed}`}
-                  className={`ps-idea-card ${isSelected ? "is-selected" : ""}`}
-                  style={{
-                    "--stagger": `${index * 80}ms`,
-                    transform: `perspective(900px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) ${
-                      isSelected ? "translateY(-4px)" : ""
-                    }`,
-                  }}
-                  onMouseMove={(e) => handleCardMouseMove(e, idea.id)}
-                  onMouseLeave={() => handleCardMouseLeave(idea.id)}
-                  onClick={() => setSelectedIdeaId(idea.id)}
-                >
-                  <div className="ps-square-image-wrap">
-                    <img
-                      src={idea.imageUrl}
-                      alt={idea.title}
-                      className="ps-square-image"
-                    />
-                  </div>
-
-                  <div className="ps-idea-body">
-                    <div className="ps-idea-meta-row">
-                      <span className="ps-idea-tag">{idea.tag}</span>
-                      <span className="ps-idea-style">
-                        {idea.styleBadge} • {activePacingLabel}
-                      </span>
+          {(poolActive || ideasState.status !== "loading") && (
+            <div className="acc-ideas-grid">
+              {visibleIdeas.map((idea) => {
+                const isSelected = selectedIdeaId === idea.id;
+                return (
+                  <article
+                    key={`${idea.id}-${remixSeed}`}
+                    className={`acc-idea ${isSelected ? "is-selected" : ""}`}
+                    onClick={() => setSelectedIdeaId(idea.id)}
+                  >
+                    <div className="acc-idea-art">
+                      <img src={idea.imageUrl} alt="" />
+                      {isSelected && <span className="acc-badge is-floating">Active</span>}
                     </div>
-
-                    <h3>{idea.title}</h3>
-                    <p className="ps-idea-desc">
-                      <span className="ps-idea-label">Say:</span> {idea.description}
-                    </p>
-                    <p className="ps-idea-onscreen">
-                      <span className="ps-idea-label">On screen:</span>{" "}
-                      {idea.idea.hook_on_screen}
-                    </p>
-                    <ul className="ps-idea-points">
-                      {idea.idea.key_points.map((point) => (
-                        <li key={point}>{point}</li>
-                      ))}
-                    </ul>
-                    <p className="ps-idea-origin">
-                      <span className="ps-idea-score">{idea.idea.score}/10</span>{" "}
-                      {idea.idea.origin}
-                    </p>
-                    {idea.idea.evidence && (
-                      <a
-                        className="ps-idea-evidence"
-                        href={idea.idea.evidence.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
+                    <div className="acc-idea-body">
+                      <div className="acc-idea-meta">
+                        <span>{idea.tag}</span>
+                        <span className="acc-score">{idea.idea.score}/10</span>
+                      </div>
+                      <h3>{idea.title}</h3>
+                      {idea.idea.creative_twist && (
+                        <p className="acc-idea-line is-creative">
+                          <span>✦ Creative idea</span>
+                          {idea.idea.creative_twist}
+                        </p>
+                      )}
+                      <p className="acc-idea-line">
+                        <span>Say</span>
+                        {idea.description}
+                      </p>
+                      <p className="acc-idea-line">
+                        <span>On screen</span>
+                        {idea.idea.hook_on_screen}
+                      </p>
+                      <ul className="acc-points">
+                        {idea.idea.key_points.map((point) => (
+                          <li key={point}>{point}</li>
+                        ))}
+                      </ul>
+                      {idea.idea.collage && (
+                        <div className="acc-collage">
+                          <span className="acc-collage-head">
+                            Collage plan · {idea.idea.collage.format} · {idea.idea.collage.total}s
+                          </span>
+                          <ol className="acc-collage-strip">
+                            {idea.idea.collage.clips.map((clip) => (
+                              <li
+                                key={clip.label}
+                                className={`is-${clip.type}`}
+                                style={{ flexGrow: clip.end - clip.start }}
+                                title={clip.shot}
+                              >
+                                <b>{clip.label}</b>
+                                <small>
+                                  {clip.start}–{clip.end}s
+                                </small>
+                              </li>
+                            ))}
+                          </ol>
+                          <details onClick={(e) => e.stopPropagation()}>
+                            <summary>Shot list for the edit</summary>
+                            <ul>
+                              {idea.idea.collage.clips.map((clip) => (
+                                <li key={clip.label}>
+                                  <strong>
+                                    {clip.start}–{clip.end}s · {clip.label}
+                                  </strong>
+                                  {clip.shot}
+                                  <em>On screen: {clip.text}</em>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        </div>
+                      )}
+                      <p className="acc-origin">
+                        {idea.styleBadge} · {idea.idea.origin}
+                      </p>
+                      {idea.idea.evidence && (
+                        <a
+                          className="acc-evidence"
+                          href={idea.idea.evidence.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          ▶ {idea.idea.evidence.multiple}x usual views · {idea.idea.evidence.channel}
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="acc-btn-primary is-block"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectIdea(idea);
+                        }}
                       >
-                        ▶ {idea.idea.evidence.multiple}x usual views •{" "}
-                        {idea.idea.evidence.channel}
-                      </a>
-                    )}
-
-                    <button
-                      type="button"
-                      className="ps-btn-primary ps-idea-cta"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectIdea(idea);
-                      }}
-                    >
-                      Use this idea →
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+                        Use this idea →
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
-
-        <footer className="ps-footer">
-          <button
-            type="button"
-            className="ps-btn-secondary"
-            onClick={() => navigate("/prices")}
-          >
-            Explore Plans →
-          </button>
-
-          <button
-            type="button"
-            className="ps-btn-primary"
-            onClick={handleOpenStudio}
-          >
-            Open Studio →
-          </button>
-        </footer>
       </div>
     </main>
   );

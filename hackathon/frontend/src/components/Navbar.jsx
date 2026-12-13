@@ -42,6 +42,22 @@ function Navbar() {
   const [loggedIn, setLoggedIn] = useState(() => isUserLoggedIn());
   const [userData, setUserData] = useState(() => getStoredUser());
   const [accountTo, setAccountTo] = useState(() => resolveAccountDestination());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPath, setMenuPath] = useState(location.pathname);
+
+  // On every route change: close the mobile menu, refresh the account link.
+  if (menuPath !== location.pathname) {
+    setMenuPath(location.pathname);
+    setMenuOpen(false);
+    setAccountTo(resolveAccountDestination());
+  }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   useEffect(() => {
     const syncState = () => {
@@ -57,10 +73,6 @@ function Navbar() {
       window.removeEventListener("flow-auth-change", syncState);
     };
   }, []);
-
-  useEffect(() => {
-    setAccountTo(resolveAccountDestination());
-  }, [location.pathname]);
 
   const handleLogout = () => {
     const current = getStoredUser() || {};
@@ -89,7 +101,7 @@ function Navbar() {
     location.pathname === "/profile" || location.pathname === "/profile_summary";
 
   return (
-    <header className="flow-navbar">
+    <header className={`flow-navbar ${menuOpen ? "is-menu-open" : ""}`}>
       <div className="flow-navbar-inner">
         <Link to="/" className="flow-brand" aria-label="FLOW Intro">
           <span className="flow-logo-crop" aria-hidden="true">
@@ -102,6 +114,20 @@ function Navbar() {
           </span>
         </Link>
 
+        <button
+          type="button"
+          className="flow-menu-toggle"
+          aria-label={menuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={menuOpen}
+          aria-controls="flow-mobile-menu"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+
+        <div className="flow-nav-menu" id="flow-mobile-menu">
         <nav className="flow-nav-links" aria-label="Main navigation">
           <NavLink
             to="/home"
@@ -164,7 +190,16 @@ function Navbar() {
             </Link>
           )}
         </div>
+        </div>
       </div>
+      {menuOpen && (
+        <button
+          type="button"
+          className="flow-menu-backdrop"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
     </header>
   );
 }

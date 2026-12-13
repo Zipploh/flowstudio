@@ -21,14 +21,35 @@ function hasCompletedProfileSummary() {
   }
 }
 
+// Any plan counts for onboarding, the free Basic Demo included: every new
+// account goes through the questionnaire. Studio access is checked separately.
 function hasSelectedPlan(tierValue) {
   if (localStorage.getItem("flow_plan_selected") === "true") {
     return true;
   }
-  const lower = String(tierValue || "").toLowerCase();
-  return (
-    lower.includes("pro") || (lower.includes("basic") && !lower.includes("demo"))
-  );
+  return Boolean(String(tierValue || "").trim());
+}
+
+// Per-account onboarding data left in this browser by a previous account.
+const ONBOARDING_KEYS = [
+  "flow_profile",
+  "flow_user_brief",
+  "flow_discovery_answers",
+  "flow_selected_concept",
+  "flow_upload_draft",
+  "flow_script",
+  "flow_profile_owner",
+  "flow_intro_completed", // the "Greetings, <name>..." intro plays again
+];
+
+function resetOnboarding() {
+  ONBOARDING_KEYS.forEach((k) => localStorage.removeItem(k));
+  localStorage.setItem("flow_profile_completed", "false");
+}
+
+function profileBelongsTo(userId, email) {
+  const owner = localStorage.getItem("flow_profile_owner");
+  return Boolean(owner) && (owner === userId || owner === email);
 }
 
 function resolvePostAuthDestination({
@@ -238,6 +259,9 @@ function Login() {
       return;
     }
 
+    // A brand-new account starts its own onboarding (questionnaire first).
+    resetOnboarding();
+
     if (!alreadyRecorded) {
       usedTrials.push({
         email: cleanEmail,
@@ -325,6 +349,7 @@ function Login() {
         savedProfile = profileRow;
         profileExistsInDb = true;
         localStorage.setItem("flow_profile_completed", "true");
+        localStorage.setItem("flow_profile_owner", data.user.id);
         if (
           profileRow.answers_json &&
           typeof profileRow.answers_json === "object"
@@ -333,8 +358,22 @@ function Login() {
             "flow_user_brief",
             JSON.stringify(profileRow.answers_json)
           );
+          // The raw answers and the AI-interpreted profile saved with them.
+          const { discovery, profile } = profileRow.answers_json;
+          if (discovery && typeof discovery === "object") {
+            localStorage.setItem("flow_discovery_answers", JSON.stringify(discovery));
+          }
+          if (profile && typeof profile === "object") {
+            localStorage.setItem("flow_profile", JSON.stringify(profile));
+          }
         }
       }
+    }
+
+    // No profile in the database and the local one belongs to someone else:
+    // start the questionnaire fresh for this account.
+    if (!profileExistsInDb && !profileBelongsTo(data.user?.id, data.user?.email)) {
+      resetOnboarding();
     }
 
     const savedLocal = JSON.parse(localStorage.getItem("flow_user") || "null");

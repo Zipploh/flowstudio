@@ -6,16 +6,26 @@ import {
   useLocation,
 } from "react-router-dom";
 import Navbar from "./components/Navbar";
-import Intro from "./pages/Intro";
-import Home from "./pages/Home";
-import Dashboard from "./pages/Dashboard";
+import { lazy, Suspense } from "react";
 import "./App.css";
-import Login from "./pages/Login";
-import Product from "./pages/Product";
-import Prices from "./pages/Prices";
-import Upload from "./pages/Upload";
-import UserProfile from "./pages/UserProfile";
-import ProfileSummary from "./pages/ProfileSummary";
+
+// Each page loads only when it is opened (smaller first download).
+const Intro = lazy(() => import("./pages/Intro"));
+const Home = lazy(() => import("./pages/Home"));
+const Login = lazy(() => import("./pages/Login"));
+const Product = lazy(() => import("./pages/Product"));
+const Prices = lazy(() => import("./pages/Prices"));
+const Upload = lazy(() => import("./pages/Upload"));
+const UserProfile = lazy(() => import("./pages/UserProfile"));
+const ProfileSummary = lazy(() => import("./pages/ProfileSummary"));
+
+function PageLoader() {
+  return (
+    <div className="flow-page-loader" role="status" aria-label="Loading">
+      <span />
+    </div>
+  );
+}
 
 function getFlowOnboardingFlags() {
   let hasPlan = localStorage.getItem("flow_plan_selected") === "true";
@@ -25,10 +35,8 @@ function getFlowOnboardingFlags() {
     const tier = String(
       parsed?.tier || parsed?.subscription || parsed?.plan || ""
     ).toLowerCase();
-    if (
-      tier.includes("pro") ||
-      (tier.includes("basic") && !tier.includes("demo"))
-    ) {
+    // Any plan, the free Basic Demo included, unlocks the questionnaire.
+    if (parsed?.isLoggedIn && tier) {
       hasPlan = true;
     }
   } catch {
@@ -79,12 +87,13 @@ function AppContent() {
   return (
     <>
       {showNavbar && <Navbar />}
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<Intro />} />
         <Route path="/home" element={<Home />} />
         <Route path="/product" element={<Product />} />
         <Route path="/prices" element={<Prices />} />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/dashboard" element={<Navigate to="/upload" replace />} />
         <Route path="/login" element={<Login />} />
         <Route
           path="/profile"
@@ -110,7 +119,9 @@ function AppContent() {
             </UploadRouteGuard>
           }
         />
+        <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
+      </Suspense>
     </>
   );
 }

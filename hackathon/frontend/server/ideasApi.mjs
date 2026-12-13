@@ -286,12 +286,22 @@ function ruleBasedIdeas(profile, research, { seed = 0, exclude = [] }) {
 }
 
 // ---------- LLM generator ----------
-export function llmConfig(env) {
+// One key in .env.local turns on every AI step (server-side only):
+//   ANTHROPIC_API_KEY=...            Claude (default model claude-opus-5-5)
+//   OPENAI_API_KEY=...               OpenAI (default model gpt-4o-mini)
+//   FLOW_LLM_BASE_URL=... (+ FLOW_LLM_API_KEY)  any OpenAI-compatible server
+// FLOW_LLM_MODEL overrides the model; FLOW_LLM_FAST_MODEL the one used for
+// quick checks (answer validation), which otherwise is the same model.
+export function llmConfig(env, { fast = false } = {}) {
+  const pick = (dflt) => (fast && env.FLOW_LLM_FAST_MODEL) || env.FLOW_LLM_MODEL || dflt;
   if (env.FLOW_LLM_BASE_URL) {
-    return { kind: "openai", base: env.FLOW_LLM_BASE_URL.replace(/\/$/, ""), key: env.FLOW_LLM_API_KEY || "", model: env.FLOW_LLM_MODEL || "auto" };
+    return { kind: "openai", base: env.FLOW_LLM_BASE_URL.replace(/\/$/, ""), key: env.FLOW_LLM_API_KEY || "", model: pick("auto") };
   }
   if (env.ANTHROPIC_API_KEY) {
-    return { kind: "anthropic", key: env.ANTHROPIC_API_KEY, model: env.FLOW_LLM_MODEL || "claude-sonnet-5-5" };
+    return { kind: "anthropic", key: env.ANTHROPIC_API_KEY, model: pick("claude-opus-5-5") };
+  }
+  if (env.OPENAI_API_KEY) {
+    return { kind: "openai", base: "https://api.openai.com/v1", key: env.OPENAI_API_KEY, model: pick("gpt-4o-mini") };
   }
   return null;
 }
@@ -323,9 +333,9 @@ Return ONLY JSON: {"ideas":[{"source","title","angle","hook_formula","hook_spoke
   return { system, user };
 }
 
-export async function callLlm(cfg, { system, user }) {
+export async function callLlm(cfg, { system, user }, { timeoutMs = 90000, maxTokens = 8000, effort = null } = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 60000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     if (cfg.kind === "openai") {
       const res = await fetch(`${cfg.base}/chat/completions`, {
@@ -339,7 +349,7 @@ export async function callLlm(cfg, { system, user }) {
           messages: [{ role: "system", content: system }, { role: "user", content: user }],
         }),
       });
-      if (!res.ok) throw new Error(`LLM ${res.status}`);
+      if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = await res.json();
       return data.choices?.[0]?.message?.content || "";
     }
@@ -347,14 +357,27 @@ export async function callLlm(cfg, { system, user }) {
       method: "POST",
       signal: ctrl.signal,
       headers: { "Content-Type": "application/json", "x-api-key": cfg.key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: cfg.model, max_tokens: 4000, system, messages: [{ role: "user", content: user }] }),
+      body: JSON.stringify({
+        model: cfg.model,
+        max_tokens: maxTokens,
+        ...(effort ? { output_config: { effort } } : {}),
+        system,
+        messages: [{ role: "user", content: user }],
+      }),
     });
-    if (!res.ok) throw new Error(`LLM ${res.status}`);
+    if (!res.ok) throw new Error(`LLM ${res.status}: ${(await res.text()).slice(0, 200)}`);
     const data = await res.json();
-    return (data.content || []).map((c) => c.text || "").join("");
+    if (data.stop_reason === "refusal") throw new Error("LLM declined the request");
+    return (data.content || []).filter((c) => c.type === "text").map((c) => c.text || "").join("");
   } finally {
     clearTimeout(timer);
   }
+}
+
+// First JSON object in a model reply (tolerates code fences or a stray sentence).
+export function parseJson(text) {
+  const s = String(text || "");
+  return JSON.parse(s.slice(s.indexOf("{"), s.lastIndexOf("}") + 1));
 }
 
 const ANGLES = ["direct answer", "myth", "mistake", "story", "objection", "what I would do", "comparison", "behind the scenes"];

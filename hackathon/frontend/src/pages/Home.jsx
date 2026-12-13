@@ -420,7 +420,7 @@ function Home() {
               className="btn-promo-pill"
               onClick={() => setShowPromoModal(true)}
             >
-              ⚡ Creator Offer • €25/mo
+              ⚡ Creator Offer 
             </button>
           </div>
         </section>

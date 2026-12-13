@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabaseClient";
+import { validateAnswers, interpretProfile } from "../lib/ai";
 import "./UserProfile.css";
 import {
   CODE_LINES,
@@ -69,6 +70,7 @@ function UserProfile({ initialView = "questionnaire" }) {
   const [qIndex, setQIndex] = useState(0);
   const [visible, setVisible] = useState(true);
   const [isChecking, setIsChecking] = useState(false);
+  const [checkingLabel, setCheckingLabel] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [profileAnimKey, setProfileAnimKey] = useState(0);
   const [spotlight, setSpotlight] = useState({ x: 50, y: 12 });
@@ -347,8 +349,19 @@ function UserProfile({ initialView = "questionnaire" }) {
     return verdict.ok ? "" : verdict.reason;
   };
 
-  const verifyCurrentQuestion = () => {
-    const err = verifyQuestion(currentQuestion, currentValue);
+  // Local checks first (instant), then the AI check: no explicit language,
+  // no gibberish, and an answer that actually answers the question.
+  const verifyCurrentQuestion = async () => {
+    let err = verifyQuestion(currentQuestion, currentValue);
+    if (!err && currentValue.trim() && currentQuestion.type !== "choice" && currentQuestion.type !== "url") {
+      setIsChecking(true);
+      setCheckingLabel("Checking your answer…");
+      const verdicts = await validateAnswers([currentQuestion], { [currentQuestion.key]: currentValue });
+      setIsChecking(false);
+      setCheckingLabel("");
+      const v = verdicts[currentQuestion.key];
+      if (v && !v.ok) err = v.reason;
+    }
     if (err) {
       setFlaggedKeys((prev) => ({ ...prev, [currentQuestion.key]: err }));
       setErrorMsg(err);
@@ -363,9 +376,9 @@ function UserProfile({ initialView = "questionnaire" }) {
     return true;
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (isChecking) return;
-    if (!verifyCurrentQuestion()) return;
+    if (!(await verifyCurrentQuestion())) return;
 
     if (qIndex < QUESTIONS.length - 1) {
       transitionToQuestion(qIndex + 1);
@@ -385,9 +398,9 @@ function UserProfile({ initialView = "questionnaire" }) {
     }
   };
 
-  const handleSkipToReview = () => {
+  const handleSkipToReview = async () => {
     if (isChecking) return;
-    if (!verifyCurrentQuestion()) return;
+    if (!(await verifyCurrentQuestion())) return;
     setProfileAnimKey((prev) => prev + 1);
     setStage("done");
   };
@@ -424,10 +437,43 @@ function UserProfile({ initialView = "questionnaire" }) {
         Object.entries(answers).map(([k, v]) => [k, String(v || "").trim()])
       )
     );
-    const profile = buildProfile(finalAnswers);
+    const baseProfile = buildProfile(finalAnswers);
 
     setIsChecking(true);
     setErrorMsg("");
+
+    // 1. Every answer once more through the AI check (answers may have been
+    //    edited from this review screen).
+    setCheckingLabel("Checking your answers…");
+    const verdicts = await validateAnswers(QUESTIONS, finalAnswers);
+    const badIndex = QUESTIONS.findIndex((q) => verdicts[q.key] && !verdicts[q.key].ok);
+    if (badIndex >= 0) {
+      const q = QUESTIONS[badIndex];
+      setFlaggedKeys(
+        Object.fromEntries(
+          QUESTIONS.filter((x) => verdicts[x.key] && !verdicts[x.key].ok).map((x) => [x.key, verdicts[x.key].reason])
+        )
+      );
+      setIsChecking(false);
+      setCheckingLabel("");
+      setErrorMsg(`Question ${q.number}: ${verdicts[q.key].reason}`);
+      return;
+    }
+
+    // 2. The AI reads the answers as written and interprets them into the
+    //    brand profile. Same answers as last time: keep that interpretation.
+    setCheckingLabel("AI is reading your answers…");
+    let profile;
+    try {
+      const stored = JSON.parse(localStorage.getItem("flow_profile") || "null");
+      const sameAnswers =
+        stored?.interpreted_by && JSON.stringify(stored.answers_raw) === JSON.stringify(finalAnswers);
+      profile = sameAnswers ? stored : await interpretProfile(finalAnswers, baseProfile, QUESTIONS);
+    } catch (e) {
+      console.warn(`AI profile unavailable, using the answers as written: ${e.message}`);
+      profile = { ...baseProfile, answers_raw: finalAnswers, interpreted_by: "rules" };
+    }
+    setCheckingLabel("Saving your profile…");
 
     if (supabase) {
       const {
@@ -440,6 +486,7 @@ function UserProfile({ initialView = "questionnaire" }) {
           {
             user_id: authUser.id,
             ...legacyColumns(finalAnswers),
+            ...(profile.business?.name ? { business_name: profile.business.name } : {}),
             answers_json: {
               ...legacyBrief(finalAnswers),
               discovery: finalAnswers,
@@ -449,20 +496,39 @@ function UserProfile({ initialView = "questionnaire" }) {
           { onConflict: "user_id" }
         );
 
+        // A database problem must not block the user: the profile is also
+        // saved locally below, which is what the rest of the app reads.
         if (dbError) {
-          setIsChecking(false);
-          setErrorMsg(`Could not save profile to database: ${dbError.message}`);
-          return;
+          console.warn(`Could not save profile to database: ${dbError.message}`);
         }
       }
     }
 
     setIsChecking(false);
+    setCheckingLabel("");
     setFlaggedKeys({});
     localStorage.setItem("flow_intro_completed", "true");
     // Required by SummaryRouteGuard in App.jsx.
     localStorage.setItem("flow_profile_completed", "true");
+    // Remember whose profile this is, so a new account on the same browser
+    // still gets its own questionnaire.
+    try {
+      const owner = JSON.parse(localStorage.getItem("flow_user") || "null");
+      localStorage.setItem("flow_profile_owner", owner?.id || owner?.email || "");
+    } catch {
+      /* ignore */
+    }
     saveAnswers(finalAnswers);
+    // After saveAnswers, which writes the plain (rule-based) profile.
+    localStorage.setItem("flow_profile", JSON.stringify(profile));
+    if (profile.business?.name) {
+      try {
+        const brief = JSON.parse(localStorage.getItem("flow_user_brief") || "{}");
+        localStorage.setItem("flow_user_brief", JSON.stringify({ ...brief, q1_businessName: profile.business.name }));
+      } catch {
+        /* ignore */
+      }
+    }
     navigate("/profile_summary");
   };
 
@@ -677,7 +743,9 @@ function UserProfile({ initialView = "questionnaire" }) {
                 disabled={isChecking}
                 onClick={handleNext}
               >
-                {qIndex === QUESTIONS.length - 1
+                {isChecking
+                  ? checkingLabel || "Checking…"
+                  : qIndex === QUESTIONS.length - 1
                   ? "Finish ✓"
                   : !currentQuestion.required && !currentValue.trim()
                   ? "Skip →"
@@ -800,7 +868,7 @@ function UserProfile({ initialView = "questionnaire" }) {
                 disabled={isChecking}
                 onClick={handleFinishToSummary}
               >
-                {isChecking ? "Checking..." : "Finish ✓"}
+                {isChecking ? checkingLabel || "Checking..." : "Finish ✓"}
               </button>
             </div>
           </div>

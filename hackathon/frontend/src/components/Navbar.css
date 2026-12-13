@@ -260,3 +260,157 @@
     margin-left: 0;
   }
 }
+/* ---------- Mobile menu ---------- */
+.flow-nav-menu {
+  display: contents;
+}
+
+.flow-menu-toggle,
+.flow-menu-backdrop {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .flow-navbar {
+    height: 60px;
+    padding: 0;
+  }
+
+  .flow-navbar-inner {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 16px;
+  }
+
+  .flow-menu-toggle {
+    display: inline-flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    width: 44px;
+    height: 44px;
+    padding: 0 11px;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+  }
+
+  .flow-menu-toggle span {
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: #fff;
+    transition: transform 0.22s ease, opacity 0.22s ease;
+  }
+
+  .is-menu-open .flow-menu-toggle span:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+
+  .is-menu-open .flow-menu-toggle span:nth-child(2) {
+    opacity: 0;
+  }
+
+  .is-menu-open .flow-menu-toggle span:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+
+  .flow-nav-menu {
+    position: absolute;
+    top: 60px;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px 16px 20px;
+    background: rgba(4, 8, 6, 0.97);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6);
+    transform: translateY(-8px);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  }
+
+  .is-menu-open .flow-nav-menu {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .flow-nav-links {
+    order: 0;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    border-radius: 0;
+  }
+
+  .flow-nav-link,
+  .flow-nav-studio-btn {
+    display: block;
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    font-size: 0.9rem;
+    text-align: left;
+  }
+
+  .flow-nav-link {
+    background: rgba(255, 255, 255, 0.03);
+    color: rgba(255, 255, 255, 0.85);
+  }
+
+  .flow-nav-studio-btn {
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .flow-nav-right,
+  .flow-account-group {
+    width: 100%;
+  }
+
+  .flow-account-group {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+
+  .flow-account-btn,
+  .flow-logout-btn,
+  .flow-login-btn {
+    justify-content: center;
+    padding: 13px 16px;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .flow-login-btn {
+    width: 100%;
+  }
+
+  /* absolute, not fixed: the navbar's backdrop-filter traps fixed children */
+  .flow-menu-backdrop {
+    display: block;
+    position: absolute;
+    top: 60px;
+    left: 0;
+    right: 0;
+    height: calc(100dvh - 60px);
+    z-index: 1;
+    border: 0;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.55);
+  }
+}

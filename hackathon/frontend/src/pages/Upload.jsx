@@ -2,6 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import "./Upload.css";
+import Teleprompter from "../components/Teleprompter";
+import UniquenessAudit from "../components/UniquenessAudit";
+import { buildFingerprint } from "../lib/uniqueness";
+import { checkUniqueness, saveFingerprint } from "../lib/uniquenessClient";
+import { regenerateElements, audioOptions } from "../lib/regenerate";
+import { reviseScript, regenerateWithAi } from "../lib/ai";
+import { extractVisualHashes } from "../lib/videoHash";
 import { getStoredProfile, inferDomain, studioDefaults } from "./discoveryQuiz";
 
 // Length options; 30-60 s is only in the top plan.
@@ -140,6 +147,24 @@ const OBJECTIVE_OPTIONS = [
   "Grow followers",
 ];
 
+// Ad category used for the external comparison.
+const CATEGORY_BY_OBJECTIVE = {
+  "Get clients": "Problem/solution",
+  "Get leads": "Offer/discount",
+  "Build trust": "Social proof",
+  "Launch an offer": "Product launch",
+  "Grow followers": "Education",
+};
+
+const VISUAL_TAGS_BY_MODE = {
+  A: ["b-roll", "re-cut", "text-overlay"],
+  B: ["talking-head", "text-overlay"],
+  C: ["motion-graphics", "text-overlay"],
+};
+
+const MAX_REGEN_ROUNDS = 3;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const MUSIC_TRACKS = [
   {
     id: "pulse_drive",
@@ -216,6 +241,32 @@ function getStoredUser() {
     return null;
   }
 }
+
+const DRAFT_KEY = "flow_upload_draft";
+
+function getStoredDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+const TONE_OPTIONS = [
+  "Calm & expert",
+  "High-Retention",
+  "Friendly & warm",
+  "Bold & direct",
+  "Playful & witty",
+  "Luxury & premium",
+];
+
+const FORMAT_LABELS = {
+  "9:16": "9:16 (Vertical Video)",
+  "16:9": "16:9 (Landscape)",
+  "1:1": "1:1 (Square)",
+};
 
 function getStoredConcept() {
   try {
@@ -381,63 +432,86 @@ function Upload() {
   const [activeRunId, setActiveRunId] = useState(null);
   const [dbErrorMsg, setDbErrorMsg] = useState("");
 
-  const [selectedMode, setSelectedMode] = useState("A");
+  // A saved draft (Save Draft button) prefills the form.
+  const [draft] = useState(() => getStoredDraft());
+  const [draftSavedAt, setDraftSavedAt] = useState(0);
+  const [openPicker, setOpenPicker] = useState(null); // "audience" | "domain" | null
+
+  const [selectedMode, setSelectedMode] = useState(() => draft?.selectedMode || "A");
   // Prefilled from the discovery quiz answers; all editable.
   const [brandName, setBrandName] = useState(
-    () => studioDefaults(getStoredProfile()).brand
+    () => draft?.brandName ?? studioDefaults(getStoredProfile()).brand
   );
   const [productName, setProductName] = useState(
-    () => studioDefaults(getStoredProfile()).product
+    () => draft?.productName ?? studioDefaults(getStoredProfile()).product
   );
   const [objective, setObjective] = useState(
-    () => studioDefaults(getStoredProfile()).objective
+    () => draft?.objective ?? studioDefaults(getStoredProfile()).objective
   );
   const [profile] = useState(() => getStoredProfile());
 
-  const [isAudienceOpen, setIsAudienceOpen] = useState(false);
   // Preselected from the discovery quiz (Q5 ideal client); editable.
   const [selectedAudiences, setSelectedAudiences] = useState(() =>
-    getStoredProfile()?.client?.ideal?.trim() ? ["Custom"] : ["Business Founders"]
+    draft?.selectedAudiences?.length
+      ? draft.selectedAudiences
+      : getStoredProfile()?.client?.ideal?.trim()
+      ? ["Custom"]
+      : ["Business Founders"]
   );
   const [customAudience, setCustomAudience] = useState(
-    () => getStoredProfile()?.client?.ideal?.trim() || ""
+    () => draft?.customAudience ?? (getStoredProfile()?.client?.ideal?.trim() || "")
   );
 
-  const [isDomainOpen, setIsDomainOpen] = useState(false);
   // Preselected from the discovery quiz; the founder can still change it.
-  const [selectedDomains, setSelectedDomains] = useState(() => [
-    inferDomain(getStoredProfile()),
-  ]);
-  const [customDomain, setCustomDomain] = useState("");
+  const [selectedDomains, setSelectedDomains] = useState(() =>
+    draft?.selectedDomains?.length
+      ? draft.selectedDomains
+      : [inferDomain(getStoredProfile())]
+  );
+  const [customDomain, setCustomDomain] = useState(() => draft?.customDomain || "");
 
-  const [promptText, setPromptText] = useState("");
+  const [promptText, setPromptText] = useState(() => draft?.promptText || "");
   const [isAngleOpen, setIsAngleOpen] = useState(false);
-  const [aspectRatio, setAspectRatio] = useState("9:16");
-  // Tone comes from the discovery quiz (Q14), not asked again here.
-  const tone = profile?.voice?.tone || "Calm & expert";
+  const [aspectRatio, setAspectRatio] = useState(() => draft?.aspectRatio || "9:16");
+  // Defaults to the tone from the discovery quiz (Q14); editable here.
+  const [tone, setTone] = useState(
+    () => draft?.tone || profile?.voice?.tone || "Calm & expert"
+  );
 
-  const [lengthOption, setLengthOption] = useState("20-30");
+  const [lengthOption, setLengthOption] = useState(() => draft?.lengthOption || "20-30");
   const [scriptData, setScriptData] = useState(null);
   const [scriptError, setScriptError] = useState("");
 
-  const [generatedScript, setGeneratedScript] = useState("");
+  const [generatedScript, setGeneratedScript] = useState(() => draft?.generatedScript || "");
   const [isGeneratingScript, setIsGeneratingScript] = useState(false);
 
   const [uploadedFile, setUploadedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isTeleprompterOpen, setIsTeleprompterOpen] = useState(false);
 
-  // "editor" | "pipeline" | "custom_input" | "music" | "download"
+  // "editor" | "script" (Mode B step 2) | "pipeline" | "custom_input" | "music" | "download"
   const [activeView, setActiveView] = useState("editor");
   const [customRevisionInput, setCustomRevisionInput] = useState("");
+  const [revisionError, setRevisionError] = useState("");
   const [selectedTrackId, setSelectedTrackId] = useState(MUSIC_TRACKS[0].id);
   const [musicVolume, setMusicVolume] = useState(65);
   const [downloadDone, setDownloadDone] = useState(false);
+  // Real export: /api/edit runs the /edit skill on Modal (server/editApi.mjs).
+  const [editJob, setEditJob] = useState(null);
+  const editPoll = useRef(null);
 
   const [isRunning, setIsRunning] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [logs, setLogs] = useState(["[READY] Sandbox online."]);
   const [prototypeOutput, setPrototypeOutput] = useState(null);
+  // Uniqueness audit (pre-render): result, regeneration rounds, current variant.
+  const [audit, setAudit] = useState(null);
+  const [auditRounds, setAuditRounds] = useState([]);
+  const [auditRunning, setAuditRunning] = useState(false);
+  const [autoRegen, setAutoRegen] = useState(true);
+  const auditVariantRef = useRef(null);
+  const visualHashCache = useRef({ file: null, hashes: [] });
   const [spotlight, setSpotlight] = useState({ x: 50, y: 14 });
 
   // The idea picked on /profile_summary (from /api/ideas).
@@ -649,16 +723,6 @@ function Upload() {
     [selectedMode]
   );
 
-  const toggleMultiOption = (option, setter) => {
-    setter((prev) => {
-      if (prev.includes(option)) {
-        if (prev.length === 1) return prev;
-        return prev.filter((item) => item !== option);
-      }
-      return [...prev, option];
-    });
-  };
-
   const handleModeSwitch = (modeId) => {
     setSelectedMode(modeId);
     setPrototypeOutput(null);
@@ -692,14 +756,91 @@ function Upload() {
     if (file) handleFileSelect(file);
   };
 
+  const handleSaveDraft = () => {
+    const payload = {
+      selectedMode,
+      brandName,
+      productName,
+      objective,
+      selectedAudiences,
+      customAudience,
+      selectedDomains,
+      customDomain,
+      promptText,
+      aspectRatio,
+      tone,
+      lengthOption,
+      generatedScript,
+      savedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      setDraftSavedAt(Date.now());
+      setLogs((prev) => [...prev, "[DRAFT] Saved on this device."]);
+      setTimeout(() => setDraftSavedAt(0), 2200);
+    } catch {
+      setLogs((prev) => [...prev, "[DRAFT] Could not save (storage full?)."]);
+    }
+  };
+
+  const removeChip = (item, setter) =>
+    setter((prev) => (prev.length > 1 ? prev.filter((x) => x !== item) : prev));
+
+  // Mode B step 1 -> step 2 (script + teleprompter + recording).
+  const handleContinueToScript = () => {
+    setActiveView("script");
+    setLogs((prev) => [...prev, "[MODE B] Brief locked. Write & record your script."]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   // /script skill via /api/script.
+  // /api/script request from the brief on this page. No idea picked on the
+  // Account page (or no profile yet): the brief stands in for them.
+  const buildScriptRequest = () => {
+    const brand = brandName.trim() || "your brand";
+    const product = productName.trim() || "your offer";
+    const direction = promptText.trim();
+    const scriptProfile = profile || {
+      slug: brand.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client",
+      language: "en",
+      business: { name: brand, offer: product, one_liner: direction || `${brand} — ${product}` },
+      client: { ideal: audienceText, pain: null },
+      voice: { tone },
+      cta: null,
+      provable_claims: [],
+      stories: [],
+    };
+    const scriptIdea = selectedIdea || {
+      title: direction || `${product} for ${audienceText}`,
+      angle: direction ? "direction" : "what I would do",
+      hook_formula: "The Verbatim Question",
+      hook_spoken: direction
+        ? direction.replace(/\.$/, "") + "."
+        : `${audienceText}: here's what ${product} actually changes.`,
+      hook_on_screen: (direction || product).split(/\s+/).slice(0, 4).join(" ").toUpperCase(),
+      key_points: [
+        `What ${product} does for ${audienceText}`,
+        "Why it works when other things didn't",
+        "What changes after the first week",
+      ],
+      source: "brief",
+    };
+    return {
+      profile: scriptProfile,
+      idea: scriptIdea,
+      brief: {
+        objective,
+        length_range: lengthOption,
+        angle: promptText.trim() || null,
+        domain: domainText,
+      },
+      topPlan: access.isPro,
+    };
+  };
+
   const handleGenerateModeBScript = async () => {
     if (isGeneratingScript || isRunning) return;
     setScriptError("");
-    if (!selectedIdea || !profile) {
-      setScriptError("Pick one of today's ideas first, then come back here.");
-      return;
-    }
     setIsGeneratingScript(true);
     setPrototypeOutput(null);
     setLogs((prev) => [...prev, "[SCRIPT] Writing your script from the idea..."]);
@@ -708,17 +849,7 @@ function Upload() {
       const res = await fetch("/api/script", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profile,
-          idea: selectedIdea,
-          brief: {
-            objective,
-            length_range: lengthOption,
-            angle: promptText.trim() || null,
-            domain: domainText,
-          },
-          topPlan: access.isPro,
-        }),
+        body: JSON.stringify(buildScriptRequest()),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
@@ -750,6 +881,24 @@ function Upload() {
     return uid;
   };
 
+  // Supabase write that survives a table missing some columns (an older
+  // ad_runs schema): drop the column the API names and try again, so the run
+  // is still saved. supabase/ad_runs_columns.sql adds the missing columns.
+  const writeAdRun = async (build, payload) => {
+    let data = { ...payload };
+    const skipped = [];
+    for (let k = 0; k < 8; k += 1) {
+      const res = await build(data);
+      const missing = res.error?.message?.match(/Could not find the '([^']+)' column/);
+      if (!missing || !(missing[1] in data)) return { ...res, skipped };
+      skipped.push(missing[1]);
+      const { [missing[1]]: _dropped, ...rest } = data;
+      void _dropped;
+      data = rest;
+    }
+    return { data: null, error: { message: "Too many missing columns in ad_runs" }, skipped };
+  };
+
   const persistAdRunStart = async ({
     brand,
     product,
@@ -765,9 +914,9 @@ function Upload() {
       return null;
     }
 
-    const { data, error } = await supabase
-      .from("ad_runs")
-      .insert({
+    const { data, error, skipped } = await writeAdRun(
+      (row) => supabase.from("ad_runs").insert(row).select("id").single(),
+      {
         user_id: uid,
         brand_profile_id: brandProfileId,
         mode: selectedMode,
@@ -788,15 +937,17 @@ function Upload() {
         file_size: uploadedFile?.size || null,
         music_track: selectedTrack.id,
         music_volume: musicVolume,
-      })
-      .select("id")
-      .single();
+      }
+    );
 
     if (error) {
       setDbErrorMsg(`Database insert error: ${error.message}`);
       return null;
     }
 
+    if (skipped.length) {
+      console.warn(`[ad_runs] saved without: ${skipped.join(", ")} (run supabase/ad_runs_columns.sql)`);
+    }
     setDbErrorMsg("");
     setActiveRunId(data.id);
     return data.id;
@@ -807,17 +958,16 @@ function Upload() {
     const uid = await resolveActiveUserId();
     if (!uid) return;
 
-    const { error } = await supabase
-      .from("ad_runs")
-      .update({
+    const { error } = await writeAdRun(
+      (patch) => supabase.from("ad_runs").update(patch).eq("id", runId).eq("user_id", uid),
+      {
         status: "completed",
         uniqueness_pct: outputPayload.stats.uniquenessPct,
         similarity_pct: outputPayload.stats.similarityPct,
         output_json: outputPayload,
         completed_at: new Date().toISOString(),
-      })
-      .eq("id", runId)
-      .eq("user_id", uid);
+      }
+    );
 
     if (error) {
       setDbErrorMsg(`Database update warning: ${error.message}`);
@@ -838,15 +988,160 @@ function Upload() {
       patch.status = "exported";
     }
 
-    const { error } = await supabase
-      .from("ad_runs")
-      .update(patch)
-      .eq("id", activeRunId)
-      .eq("user_id", uid);
+    const { error } = await writeAdRun(
+      (row) => supabase.from("ad_runs").update(row).eq("id", activeRunId).eq("user_id", uid),
+      patch
+    );
 
     if (error) {
       setDbErrorMsg(`Database update warning: ${error.message}`);
     }
+  };
+
+  const auditContext = () => ({
+    industry:
+      selectedDomains.find((d) => d !== "Custom") || customDomain.trim() || "",
+    category: CATEGORY_BY_OBJECTIVE[objective] || "",
+  });
+
+  const fingerprintOf = (v) => {
+    const { industry, category } = auditContext();
+    return buildFingerprint({
+      script: v.script,
+      hook: v.hook,
+      musicTrack: v.musicTrack,
+      bpm: v.bpm,
+      duration: effectiveDuration,
+      clipCount: v.clipCount,
+      conceptWords: v.conceptWords,
+      visualTags: v.visualTags,
+      visualHashes: v.hashes,
+      industry,
+      category,
+    });
+  };
+
+  const getVisualHashes = async () => {
+    if (!uploadedFile) return [];
+    if (visualHashCache.current.file === uploadedFile) return visualHashCache.current.hashes;
+    const hashes = await extractVisualHashes(uploadedFile);
+    visualHashCache.current = { file: uploadedFile, hashes };
+    return hashes;
+  };
+
+  // Check → regenerate the flagged elements → check again, up to 3 rounds.
+  const runAuditLoop = async (start, { excludeId, rounds: maxRounds, prevRounds = [] }) => {
+    let variant = start;
+    const briefOf = (v) => ({ hook: v.hook, script: v.script, twist: v.twist || "" });
+    let result = await checkUniqueness(fingerprintOf(variant), { excludeId, ai: true, brief: briefOf(variant) });
+    setAudit(result);
+    const rounds = [...prevRounds];
+    const ctx = {
+      brand: brandName.trim() || "FLOW",
+      product: productName.trim() || domainText,
+      tracks: MUSIC_TRACKS,
+    };
+    for (let k = 0; k < maxRounds && !result.score.pass; k += 1) {
+      const flagged = result.score.flagged.length
+        ? result.score.flagged
+        : Object.entries(result.score.dims)
+            .sort((a, b) => b[1].overlap - a[1].overlap)
+            .slice(0, 2)
+            .map(([id]) => id);
+      // Score every soundtrack option with the real check before choosing.
+      let audioScores = null;
+      if (flagged.includes("audio")) {
+        const checks = await Promise.all(
+          audioOptions(variant, MUSIC_TRACKS).map((o) =>
+            checkUniqueness(fingerprintOf({ ...variant, ...o.patch }), { excludeId })
+          )
+        );
+        audioScores = checks.map((c) => c.score.dims.audio.overlap);
+      }
+      const regen = regenerateElements(variant, flagged, {
+        ...ctx,
+        audioScores,
+      });
+      const next = regen.variant;
+      let changes = regen.changes;
+      // Text, scene order and creative angle are rewritten by the AI when one
+      // is connected (music and visuals stay with the rule-based picks).
+      const writable = flagged.filter((d) => ["text", "structural", "conceptual"].includes(d));
+      if (writable.length) {
+        try {
+          const ai = await regenerateWithAi({
+            flagged: writable,
+            hook: variant.hook,
+            script: variant.script,
+            twist: variant.twist,
+            brand: ctx.brand,
+            product: ctx.product,
+            audience: audienceText,
+            closest: (result.positioning?.cliches || []).map((c) => `${c.pattern}: ${c.hook}`),
+            previousTwists: rounds.flatMap((r) => r.changes.filter((c) => c.dim === "conceptual").map((c) => c.text)),
+          });
+          if (ai.hook) next.hook = ai.hook;
+          if (ai.script) next.script = ai.script;
+          if (ai.twist) {
+            next.twist = ai.twist;
+            next.conceptWords = [...variant.conceptWords, ...ai.twist.toLowerCase().split(/\W+/)];
+          }
+          if (ai.changes?.length) {
+            changes = [...changes.filter((c) => !writable.includes(c.dim)), ...ai.changes];
+          }
+        } catch {
+          /* keep the rule-based changes */
+        }
+      }
+      if (!changes.length) break;
+      setLogs((prev) => [...prev, `[REGENERATE] ${flagged.join(", ")}`]);
+      await wait(650);
+      const nextResult = await checkUniqueness(fingerprintOf(next), { excludeId, ai: true, brief: briefOf(next) });
+      rounds.push({ before: result.score.score, after: nextResult.score.score, changes });
+      setAuditRounds([...rounds]);
+      setAudit(nextResult);
+      variant = next;
+      result = nextResult;
+    }
+    auditVariantRef.current = variant;
+    return { variant, result, rounds };
+  };
+
+  const auditStats = (result) => ({
+    uniquenessPct: result.score.score,
+    similarityPct: result.score.avgOverlap,
+    historyCompared: `${result.internal.compared} FLOW videos + ${result.external.compared} public ads`,
+    similarityVerdict: result.score.pass
+      ? "Passed · unique against platform and public ads"
+      : `Below threshold · still close on ${result.score.flagged.join(", ") || "several dimensions"}`,
+  });
+
+  const applyVariant = (variant) => {
+    if (variant.musicTrack && variant.musicTrack !== selectedTrackId) {
+      setSelectedTrackId(variant.musicTrack);
+    }
+  };
+
+  const handleManualRegenerate = async () => {
+    if (!auditVariantRef.current || auditRunning || !prototypeOutput) return;
+    setAuditRunning(true);
+    const { variant, result } = await runAuditLoop(auditVariantRef.current, {
+      excludeId: prototypeOutput.id,
+      rounds: MAX_REGEN_ROUNDS,
+      prevRounds: auditRounds,
+    });
+    applyVariant(variant);
+    setPrototypeOutput((prev) =>
+      prev
+        ? {
+            ...prev,
+            hook: variant.hook,
+            script: prev.script ? variant.script : prev.script,
+            stats: auditStats(result),
+          }
+        : prev
+    );
+    setAuditRunning(false);
   };
 
   const executePipelineRun = async (revisionOverride = "") => {
@@ -856,10 +1151,12 @@ function Upload() {
     setDownloadDone(false);
     setDbErrorMsg("");
     setActiveStepIndex(0);
+    setAudit(null);
+    setAuditRounds([]);
 
     const brand = brandName.trim() || "FLOW";
     const product = productName.trim() || `${domainText} Offer`;
-    const activeScript =
+    let activeScript =
       selectedMode === "C"
         ? buildGeneratedScriptText({
             modeId: "C",
@@ -875,6 +1172,53 @@ function Upload() {
         : selectedMode === "B"
         ? generatedScript
         : "";
+
+    // Mode C (100% AI): the script comes from the AI writer when one is
+    // connected; the template above stays as the fallback.
+    if (selectedMode === "C") {
+      try {
+        const res = await fetch("/api/script", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(buildScriptRequest()),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && (res.headers.get("X-Flow-Generator") || "").startsWith("llm") && data.teleprompter) {
+          activeScript = data.teleprompter;
+          setScriptData(data);
+        }
+      } catch {
+        /* keep the template script */
+      }
+    }
+
+    // The founder's own direction: the AI checks it and rewrites hook and
+    // script with it. Without AI it becomes the new hook, as before.
+    let revisedHook = "";
+    setRevisionError("");
+    if (revisionOverride.trim()) {
+      try {
+        const out = await reviseScript({
+          direction: revisionOverride,
+          hook: selectedIdea?.hook_spoken || promptText.trim(),
+          script: activeScript,
+          brand,
+          product,
+          profile: profile || null,
+        });
+        if (out.rejected) {
+          setRevisionError(out.rejected.reason);
+          setActiveView("custom_input");
+          setIsRunning(false);
+          return;
+        }
+        activeScript = out.script || activeScript;
+        revisedHook = out.hook || "";
+        if (out.notes?.length) setLogs((prev) => [...prev, ...out.notes.map((n) => `[REVISE] ${n}`)]);
+      } catch {
+        /* no AI: the direction is used as the hook below */
+      }
+    }
 
     const runId = await persistAdRunStart({
       brand,
@@ -903,45 +1247,73 @@ function Upload() {
       customRevisionInput: revisionOverride,
     });
 
-    const uniquenessPct = access.isPro ? 94 : 87;
-    const similarityPct = access.isPro ? 11 : 18;
+    const outputId = runId || `flow_${Date.now().toString(36)}`;
+    const baseHook =
+      revisedHook ||
+      revisionOverride.trim() ||
+      selectedIdea?.hook_spoken ||
+      promptText.trim() ||
+      `${brand} — ${product} (${objective}) for ${audienceText}`;
 
-    const similarityVerdict =
-      selectedMode === "A"
-        ? "Accepted • Re-cut hooks & pacing verified"
-        : selectedMode === "B"
-        ? "Accepted • Delivery & brand history aligned"
-        : "Accepted • Novel AI angle verified";
+    // Pre-render uniqueness audit, with the automatic regeneration loop.
+    setLogs((prev) => [...prev, "[UNIQUENESS] Comparing with FLOW history and public ads (hashes + AI by meaning)…"]);
+    setAuditRunning(true);
+    const hashes = await getVisualHashes();
+    const startVariant = {
+      script: activeScript || baseHook,
+      hook: baseHook,
+      musicTrack: selectedTrackId,
+      bpm: parseInt(selectedTrack.bpm, 10) || 0,
+      clipCount: Math.max(4, (activeScript || "").split("\n").filter(Boolean).length),
+      visualTags: [
+        ...(VISUAL_TAGS_BY_MODE[selectedMode] || []),
+        ...(selectedIdea?.format?.toLowerCase().includes("b-roll") ? ["b-roll"] : []),
+        ...(selectedIdea?.format?.toLowerCase().includes("product") ? ["close-up", "product-shot"] : []),
+      ],
+      conceptWords: [
+        objective,
+        domainText,
+        audienceText,
+        selectedIdea?.title,
+        selectedIdea?.angle,
+        selectedIdea?.hook_formula,
+        selectedIdea?.creative_twist,
+        promptText,
+        revisionOverride,
+      ].filter(Boolean),
+      hashes,
+      hasFootage: hashes.length > 0,
+      round: 0,
+    };
+    const { variant, result } = await runAuditLoop(startVariant, {
+      excludeId: outputId,
+      rounds: autoRegen ? MAX_REGEN_ROUNDS : 0,
+    });
+    setAuditRunning(false);
+    applyVariant(variant);
+    setLogs((prev) => [
+      ...prev,
+      `[UNIQUENESS] ${result.score.score}/100 · ${result.score.pass ? "passed" : "below threshold"}`,
+    ]);
 
     const nextOutput = {
-      id: runId || `flow_${Date.now().toString(36)}`,
+      id: outputId,
       modeLabel: `${currentModeObj.code} • ${currentModeObj.title}`,
       exportSpec: `${aspectRatio} • ${effectiveDuration}s • ${
         access.isPro ? "4K" : "1080p"
       }`,
-      hook:
-        revisionOverride.trim() ||
-        promptText.trim() ||
-        `${brand} — ${product} (${objective}) for ${audienceText}`,
-      concepts,
-      stats: {
-        uniquenessPct,
-        similarityPct,
-        historyCompared:
-          selectedMode === "A"
-            ? "18 past re-cuts"
-            : selectedMode === "B"
-            ? "14 past scripts"
-            : "24 past AI ads",
-        similarityVerdict,
-      },
-      script: activeScript,
+      hook: variant.hook,
+      concepts: variant.twist
+        ? [{ name: "Regenerated angle", summary: variant.twist }, ...concepts]
+        : concepts,
+      stats: auditStats(result),
+      script: activeScript ? variant.script : activeScript,
     };
 
     setPrototypeOutput(nextOutput);
     await persistAdRunComplete(runId, nextOutput);
 
-    setLogs((prev) => [...prev, "[SIMILARITY CHECK] Passed. Ready for review."]);
+    setLogs((prev) => [...prev, "[READY] Review the audit, then continue."]);
     setIsRunning(false);
   };
 
@@ -960,6 +1332,46 @@ function Upload() {
     e.preventDefault();
     if (isRunning) return;
     await executePipelineRun(customRevisionInput);
+  };
+
+  const editId = scriptData?.idea_id || selectedIdea?.id || null;
+
+  const pollEdit = (id) => {
+    clearInterval(editPoll.current);
+    editPoll.current = setInterval(async () => {
+      const res = await fetch(`/api/edit/status?id=${encodeURIComponent(id)}`);
+      const job = await res.json().catch(() => null);
+      if (!job) return;
+      setEditJob(job);
+      if (job.status === "done" || job.status === "error") clearInterval(editPoll.current);
+    }, 4000);
+  };
+
+  useEffect(() => () => clearInterval(editPoll.current), []);
+
+  const handleRenderVideo = async () => {
+    if (!editId || !uploadedFile) return;
+    try {
+      setEditJob({ status: "uploading", step: "Uploading your recording" });
+      const up = await fetch(
+        `/api/edit/upload?id=${encodeURIComponent(editId)}&name=${encodeURIComponent(uploadedFile.name || "take.webm")}`,
+        { method: "POST", body: uploadedFile }
+      );
+      const upJob = await up.json().catch(() => ({}));
+      if (!up.ok) throw new Error(upJob.error || `Upload failed (${up.status})`);
+      const res = await fetch("/api/edit/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editId, profile: buildScriptRequest().profile, captions: "headline" }),
+      });
+      const job = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(job.error || `Start failed (${res.status})`);
+      setEditJob(job);
+      setLogs((prev) => [...prev, "[EDIT] Rendering on Modal. This takes a few minutes."]);
+      pollEdit(editId);
+    } catch (e) {
+      setEditJob({ status: "error", step: "Failed", error: e.message });
+    }
   };
 
   const handleTriggerDownload = async () => {
@@ -994,6 +1406,10 @@ function Upload() {
     link.remove();
     URL.revokeObjectURL(url);
     setDownloadDone(true);
+    if (prototypeOutput && auditVariantRef.current) {
+      const v = auditVariantRef.current;
+      saveFingerprint(prototypeOutput.id, fingerprintOf(v), selectedMode, { hook: v.hook, script: v.script, twist: v.twist || "" });
+    }
 
     await persistMusicSelection(selectedTrack.id, musicVolume, true);
   };
@@ -1003,7 +1419,7 @@ function Upload() {
 
     return (
       <main
-        className="upload-page"
+        className="upload-page is-lab is-gate"
         onMouseMove={handleMouseMove}
         style={{
           "--spot-x": `${spotlight.x}%`,
@@ -1014,62 +1430,163 @@ function Upload() {
         <canvas ref={canvasRef} className="upload-terminal-canvas" />
         <div className="upload-vignette" aria-hidden="true" />
 
-        <div className="upload-gate-wrap">
-          <div className="upload-gate-card">
-            <div className="upload-gate-pill">
-              <span className="upload-dot is-locked" />
-              <span>STUDIO ACCESS</span>
-            </div>
+        <div className="gate-wrap">
+          <section className="gate-card" aria-labelledby="gate-title">
+            <span className="gate-pill">
+              <span className="gate-dot" aria-hidden="true" />
+              Studio access
+            </span>
 
-            <h1 className="upload-gate-title">
+            <h1 id="gate-title" className="gate-title">
               {missingLogin ? (
                 <>
-                  Login Required for <span>FLOW</span>
+                  Log in to open the <span>Studio</span>
                 </>
               ) : (
                 <>
-                  Basic or Pro <span>Required</span>
+                  The Studio needs <span>Basic or Pro</span>
                 </>
               )}
             </h1>
+            <p className="gate-text">
+              {missingLogin
+                ? "The AI Ad Lab is where you write, record and render your videos. Log in or create a free account to continue."
+                : `You're on ${access.tierLabel}. You can build your brand profile and explore the Idea Pool; recording and rendering videos starts with Basic.`}
+            </p>
 
-            <div className="upload-gate-status">
+            <div className="gate-status">
               <div>
-                <span className="gate-meta-label">Account</span>
-                <strong>{access.isLoggedIn ? "Logged In" : "Guest"}</strong>
+                <small>Account</small>
+                <strong>
+                  {access.isLoggedIn
+                    ? rawUser?.fullName || rawUser?.email || "Logged in"
+                    : "Guest"}
+                </strong>
               </div>
               <div>
-                <span className="gate-meta-label">Plan</span>
-                <span className="gate-tier-badge">{access.tierLabel}</span>
+                <small>Current plan</small>
+                <span className={`gate-badge ${missingLogin ? "is-none" : ""}`}>
+                  {missingLogin ? "None" : access.tierLabel}
+                </span>
               </div>
             </div>
 
-            <div className="upload-gate-actions">
+            {!missingLogin && (
+              <ul className="gate-unlocks" aria-label="Unlocked with Basic or Pro">
+                <li>
+                  <strong>3 creation modes</strong>
+                  <small>Re-cut, read on camera or full AI video</small>
+                </li>
+                <li>
+                  <strong>Teleprompter studio</strong>
+                  <small>Record your script with live scrolling</small>
+                </li>
+                <li>
+                  <strong>Uniqueness audit</strong>
+                  <small>Checked against FLOW and public ads</small>
+                </li>
+                <li>
+                  <strong>Export</strong>
+                  <small>1080p on Basic · 4K on Pro</small>
+                </li>
+              </ul>
+            )}
+
+            <div className="gate-actions">
               {missingLogin ? (
                 <button
                   type="button"
-                  className="upload-btn-primary"
-                  onClick={() =>
-                    navigate("/login", { state: { redirectTo: "/upload" } })
-                  }
+                  className="lab-btn-primary"
+                  onClick={() => navigate("/login", { state: { redirectTo: "/upload" } })}
                 >
-                  Login →
+                  Log in →
                 </button>
               ) : (
-                <Link to="/prices" className="upload-btn-primary">
-                  View Plans →
+                <Link to="/prices" className="lab-btn-primary gate-link">
+                  See plans →
                 </Link>
               )}
-
-              <Link to="/" className="upload-btn-secondary">
-                Home
+              {!missingLogin && (
+                <Link to="/profile_summary" className="lab-btn-secondary gate-link">
+                  Open my account
+                </Link>
+              )}
+              <Link to="/home" className="gate-home">
+                Back to home
               </Link>
             </div>
-          </div>
+          </section>
         </div>
       </main>
     );
   }
+
+  const renderChipField = ({
+    key,
+    label,
+    addLabel,
+    options,
+    selected,
+    setSelected,
+    custom,
+    setCustom,
+    customPlaceholder,
+  }) => {
+    const isOpen = openPicker === key;
+    const available = options.filter((o) => !selected.includes(o));
+    return (
+      <div className="lab-field">
+        <span>{label}</span>
+        <div className="lab-chips">
+          {selected.map((item) => (
+            <span key={item} className="lab-chip">
+              {item === "Custom" ? custom.trim() || "Custom" : item}
+              {selected.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={`Remove ${item}`}
+                  onClick={() => removeChip(item, setSelected)}
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+          <button
+            type="button"
+            className={`lab-chip-add ${isOpen ? "is-open" : ""}`}
+            aria-expanded={isOpen}
+            onClick={() => setOpenPicker(isOpen ? null : key)}
+          >
+            {isOpen ? "Done" : `+ ${addLabel}`}
+          </button>
+        </div>
+        {isOpen && (
+          <div className="lab-picker">
+            {available.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="lab-picker-option"
+                onClick={() => setSelected((prev) => [...prev, item])}
+              >
+                + {item}
+              </button>
+            ))}
+          </div>
+        )}
+        {selected.includes("Custom") && (isOpen || !custom.trim()) && (
+          <input
+            type="text"
+            className="lab-custom-input"
+            placeholder={customPlaceholder}
+            value={custom}
+            onChange={(e) => setCustom(e.target.value)}
+          />
+        )}
+      </div>
+    );
+  };
 
   const canSubmit =
     !isRunning &&
@@ -1094,7 +1611,13 @@ function Upload() {
 
   return (
     <main
-      className="upload-page"
+      className={`upload-page ${
+        activeView === "editor" || activeView === "script"
+          ? "is-lab"
+          : ["pipeline", "custom_input", "music", "download"].includes(activeView)
+          ? "is-lab is-post"
+          : ""
+      }`}
       data-mode={selectedMode}
       onMouseMove={handleMouseMove}
       style={{
@@ -1107,22 +1630,51 @@ function Upload() {
       <div className="upload-vignette" aria-hidden="true" />
 
       <div className="upload-container">
-        <header className="upload-header">
-          <div className="upload-header-top">
-            <div className="upload-live-pill">
-              <span className="upload-dot" />
-              <span>FLOW STUDIO</span>
-            </div>
-            <div className="upload-tier-chip">
-              <span>PLAN:</span>
-              <strong>{access.tierLabel.toUpperCase()}</strong>
-            </div>
+        <header className="lab-header">
+          <div>
+            <h1 className="lab-title">AI Ad Lab</h1>
+            <p className="lab-subtitle">
+              {activeView === "script"
+                ? "Step 2 · Write your script, then record it on the teleprompter"
+                : activeView === "pipeline"
+                ? "Pipeline & pre-render uniqueness audit"
+                : activeView === "custom_input"
+                ? "Revise the generated video with your own direction"
+                : activeView === "music"
+                ? "Soundtrack & audio mix"
+                : activeView === "download"
+                ? "Export your final video package"
+                : "Upload & configure your creative pipeline"}
+            </p>
           </div>
-
-          <h1 className="upload-title">
-            AI Ad <span>Lab</span>
-          </h1>
         </header>
+
+        {["pipeline", "custom_input", "music", "download"].includes(activeView) && (
+          <ol className="lab-steps post-steps" aria-label="After upload">
+            {[
+              { id: "pipeline", label: "Pipeline & audit" },
+              { id: "custom_input", label: "Revise" },
+              { id: "music", label: "Music" },
+              { id: "download", label: "Export" },
+            ].map((step, i, all) => {
+              const current = all.findIndex((x) => x.id === activeView);
+              return (
+                <li
+                  key={step.id}
+                  className={i === current ? "is-current" : i < current ? "is-done" : ""}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveView(step.id)}
+                    disabled={isRunning || !prototypeOutput || i === current}
+                  >
+                    <span>{i + 1}</span> {step.label}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
 
         {activeView === "pipeline" && (
           <section className="creation-center-stage" aria-live="polite">
@@ -1193,6 +1745,17 @@ function Upload() {
                 ))}
               </div>
 
+              {(audit || auditRunning) && (
+                <UniquenessAudit
+                  audit={audit}
+                  rounds={auditRounds}
+                  running={auditRunning}
+                  autoLoop={autoRegen}
+                  onToggleAuto={() => setAutoRegen((v) => !v)}
+                  onRegenerate={handleManualRegenerate}
+                />
+              )}
+
               {prototypeOutput && (
                 <div className="upload-result-box creation-result-block">
                   <div className="upload-result-meta">
@@ -1201,42 +1764,6 @@ function Upload() {
                   </div>
 
                   <p className="upload-result-hook">{prototypeOutput.hook}</p>
-
-                  <div className="stats-grid-two">
-                    <div className="stat-box">
-                      <div className="stat-box-head">
-                        <span>Uniqueness Score</span>
-                        <strong>{prototypeOutput.stats.uniquenessPct}%</strong>
-                      </div>
-                      <div className="stat-bar">
-                        <div
-                          className="stat-bar-fill is-green"
-                          style={{
-                            width: `${prototypeOutput.stats.uniquenessPct}%`,
-                          }}
-                        />
-                      </div>
-                      <small>
-                        Compared against {prototypeOutput.stats.historyCompared}
-                      </small>
-                    </div>
-
-                    <div className="stat-box">
-                      <div className="stat-box-head">
-                        <span>Similarity Index</span>
-                        <strong>{prototypeOutput.stats.similarityPct}%</strong>
-                      </div>
-                      <div className="stat-bar">
-                        <div
-                          className="stat-bar-fill is-teal"
-                          style={{
-                            width: `${prototypeOutput.stats.similarityPct}%`,
-                          }}
-                        />
-                      </div>
-                      <small>{prototypeOutput.stats.similarityVerdict}</small>
-                    </div>
-                  </div>
 
                   <div className="upload-concepts-list">
                     {prototypeOutput.concepts.map((c) => (
@@ -1312,9 +1839,17 @@ function Upload() {
                   rows={4}
                   placeholder="Ex: Make the first 3 seconds punchier, focus on price/value, or keep transitions slower..."
                   value={customRevisionInput}
-                  onChange={(e) => setCustomRevisionInput(e.target.value)}
+                  onChange={(e) => {
+                    setCustomRevisionInput(e.target.value);
+                    setRevisionError("");
+                  }}
                 />
               </label>
+              {revisionError && (
+                <p className="lab-note is-warning" role="alert">
+                  {revisionError}
+                </p>
+              )}
 
               <div className="creation-stage-actions split-actions">
                 <button
@@ -1463,6 +1998,30 @@ function Upload() {
                 </div>
               </div>
 
+              {editId && uploadedFile && (
+                <div className="edit-render-box">
+                  {!editJob || editJob.status === "error" ? (
+                    <>
+                      <button type="button" className="upload-btn-primary" onClick={handleRenderVideo}>
+                        Render video ▶
+                      </button>
+                      {editJob?.error && <div className="mode-c-notice">Render failed: {editJob.error}</div>}
+                    </>
+                  ) : editJob.status === "done" && editJob.video?.url ? (
+                    <>
+                      <video className="edit-render-video" src={editJob.video.url} controls playsInline />
+                      <a className="upload-btn-primary" href={editJob.video.url} download={`${editId}.mp4`}>
+                        Download MP4 ↓
+                      </a>
+                    </>
+                  ) : (
+                    <div className="mode-c-notice">
+                      <span className="edit-render-spinner" /> {editJob.step || editJob.status}…
+                    </div>
+                  )}
+                </div>
+              )}
+
               {downloadDone && (
                 <div className="mode-c-notice">Export package downloaded.</div>
               )}
@@ -1480,7 +2039,7 @@ function Upload() {
                   className="upload-btn-primary"
                   onClick={handleTriggerDownload}
                 >
-                  Download Output ↓
+                  Download Brief ↓
                 </button>
                 <button
                   type="button"
@@ -1494,464 +2053,551 @@ function Upload() {
           </section>
         )}
 
-        {activeView === "editor" && (
-          <>
-            <section className="upload-modes-grid" aria-label="Modes">
-              {MODES_CONFIG.map((m) => {
-                const active = selectedMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    data-accent={m.accent}
-                    className={`upload-mode-card ${active ? "is-active" : ""}`}
-                    onClick={() => handleModeSwitch(m.id)}
-                  >
-                    <div className="upload-mode-head">
-                      <span className="upload-mode-code">{m.code}</span>
-                      <span className="upload-mode-state">
-                        {active ? "ACTIVE" : "SELECT"}
-                      </span>
-                    </div>
-                    <h2>{m.title}</h2>
-                    <p>{m.short}</p>
-                  </button>
-                );
-              })}
-            </section>
+        {(activeView === "editor" || activeView === "script") && (
+          <div className="lab-layout">
+            <div className="lab-main">
+              {selectedMode === "B" && (
+                <ol className="lab-steps" aria-label="Mode B steps">
+                  <li className={activeView === "editor" ? "is-current" : "is-done"}>
+                    <button type="button" onClick={() => setActiveView("editor")}>
+                      <span>1</span> Brief
+                    </button>
+                  </li>
+                  <li className={activeView === "script" ? "is-current" : ""}>
+                    <button
+                      type="button"
+                      onClick={handleContinueToScript}
+                      disabled={activeView === "script"}
+                    >
+                      <span>2</span> Script &amp; record
+                    </button>
+                  </li>
+                </ol>
+              )}
 
-            <form
-              className="upload-panel upload-centered-form"
-              onSubmit={handleRunPrototype}
-            >
-              <div className="upload-panel-head">
-                <h2>User Input</h2>
-                <span className="upload-panel-tag">{currentModeObj.code}</span>
-              </div>
-
-              {selectedMode === "A" && (
+              {activeView === "editor" && (
                 <>
-                  <div
-                    className={`upload-dropzone ${
-                      isDragging ? "is-dragging" : ""
-                    } ${uploadedFile ? "has-file" : ""}`}
-                    onDragOver={(e) => {
-                      e.preventDefault();
-                      setIsDragging(true);
-                    }}
-                    onDragLeave={() => setIsDragging(false)}
-                    onDrop={handleDrop}
-                    onClick={() => fileInputRef.current?.click()}
+                  <section className="lab-modes" aria-label="Modes">
+                    {MODES_CONFIG.map((m) => {
+                      const active = selectedMode === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          data-accent={m.accent}
+                          className={`lab-mode ${active ? "is-active" : ""}`}
+                          onClick={() => handleModeSwitch(m.id)}
+                          aria-pressed={active}
+                        >
+                          <span className="lab-mode-top">
+                            <span className="lab-mode-code">{m.code}</span>
+                            {active && <span className="lab-badge">Active</span>}
+                          </span>
+                          <strong>{m.title}</strong>
+                          <small>{m.short}</small>
+                        </button>
+                      );
+                    })}
+                  </section>
+
+                  <form
+                    className="lab-card"
+                    onSubmit={
+                      selectedMode === "B"
+                        ? (e) => {
+                            e.preventDefault();
+                            handleContinueToScript();
+                          }
+                        : handleRunPrototype
+                    }
                   >
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept={currentModeObj.accept}
-                      className="upload-file-input"
-                      onChange={(e) => handleFileSelect(e.target.files?.[0])}
-                    />
-                    {uploadedFile ? (
-                      <div className="upload-file-meta">
-                        <span className="upload-file-badge">SOURCE READY</span>
-                        <strong>{uploadedFile.name}</strong>
-                      </div>
-                    ) : (
-                      <div className="upload-dropzone-empty">
-                        <span className="upload-drop-icon">⬆</span>
-                        <strong>Upload source video to re-edit</strong>
-                        <small>Required for Mode A</small>
+                    {selectedMode === "A" && (
+                      <>
+                        <div
+                          className={`lab-dropzone ${isDragging ? "is-dragging" : ""} ${
+                            uploadedFile ? "has-file" : ""
+                          }`}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) =>
+                            (e.key === "Enter" || e.key === " ") &&
+                            fileInputRef.current?.click()
+                          }
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setIsDragging(true);
+                          }}
+                          onDragLeave={() => setIsDragging(false)}
+                          onDrop={handleDrop}
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept={currentModeObj.accept}
+                            className="upload-file-input"
+                            onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                          />
+                          {uploadedFile ? (
+                            <>
+                              <strong>✓ {uploadedFile.name}</strong>
+                              <small>Source ready · click to replace</small>
+                            </>
+                          ) : (
+                            <>
+                              <strong>⇪ Drag &amp; drop source video to re-edit or click to browse</strong>
+                              <small>Supports video, MP4, MOV · Required for Mode A</small>
+                            </>
+                          )}
+                        </div>
+                        {previewUrl && uploadedFile?.type.startsWith("video/") && (
+                          <div className="lab-preview">
+                            <video src={previewUrl} controls muted playsInline />
+                          </div>
+                        )}
+                      </>
+                    )}
+
+                    <div className="lab-grid-2">
+                      <label className="lab-field">
+                        <span>Brand Name</span>
+                        <input
+                          type="text"
+                          placeholder="e.g., Lumina Skin"
+                          value={brandName}
+                          onChange={(e) => setBrandName(e.target.value)}
+                        />
+                      </label>
+                      <label className="lab-field">
+                        <span>Product / Offer</span>
+                        <input
+                          type="text"
+                          placeholder="e.g., Hydrating Vitamin C Serum"
+                          value={productName}
+                          onChange={(e) => setProductName(e.target.value)}
+                        />
+                      </label>
+                    </div>
+
+                    <div className="lab-grid-2">
+                      <label className="lab-field">
+                        <span>Objective</span>
+                        <select value={objective} onChange={(e) => setObjective(e.target.value)}>
+                          {OBJECTIVE_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+
+                    <div className="lab-grid-2 is-top">
+                    {renderChipField({
+                      key: "audience",
+                      label: "Target Audience",
+                      addLabel: "Add Audience",
+                      options: AUDIENCE_OPTIONS,
+                      selected: selectedAudiences,
+                      setSelected: setSelectedAudiences,
+                      custom: customAudience,
+                      setCustom: setCustomAudience,
+                      customPlaceholder: "Describe your audience...",
+                    })}
+
+                    {renderChipField({
+                      key: "domain",
+                      label: "Domain",
+                      addLabel: "Add Domain",
+                      options: DOMAIN_OPTIONS,
+                      selected: selectedDomains,
+                      setSelected: setSelectedDomains,
+                      custom: customDomain,
+                      setCustom: setCustomDomain,
+                      customPlaceholder: "Describe your domain...",
+                    })}
+                    </div>
+
+                    <div className="lab-grid-3">
+                      <label className="lab-field">
+                        <span>Format</span>
+                        <select value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value)}>
+                          {Object.entries(FORMAT_LABELS).map(([v, l]) => (
+                            <option key={v} value={v}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="lab-field">
+                        <span>Tone</span>
+                        <select value={tone} onChange={(e) => setTone(e.target.value)}>
+                          {(TONE_OPTIONS.includes(tone) ? TONE_OPTIONS : [tone, ...TONE_OPTIONS]).map(
+                            (t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </label>
+                      <label className="lab-field">
+                        <span>Length</span>
+                        <select value={lengthOption} onChange={(e) => setLengthOption(e.target.value)}>
+                          {LENGTH_OPTIONS.map((opt) => {
+                            const locked = opt.topPlanOnly && !access.isPro;
+                            return (
+                              <option key={opt.id} value={opt.id} disabled={locked}>
+                                {locked ? `🔒 ${opt.label} (Team plan)` : opt.label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                        {!access.isPro && (
+                          <Link to="/prices" className="lab-hint-link">
+                            30-60 s comes with the Team plan
+                          </Link>
+                        )}
+                      </label>
+                    </div>
+
+                    {selectedIdea && (
+                      <div className="lab-idea">
+                        <span className="lab-kicker">Your idea for today</span>
+                        <strong>{selectedIdea.title}</strong>
+                        <p>{selectedIdea.hook_spoken}</p>
                       </div>
                     )}
-                  </div>
 
-                  {previewUrl && uploadedFile?.type.startsWith("video/") && (
-                    <div className="upload-media-preview">
-                      <video src={previewUrl} controls muted playsInline />
+                    {selectedMode !== "B" &&
+                      (!isAngleOpen && !promptText.trim() ? (
+                        <button
+                          type="button"
+                          className="lab-add-link"
+                          onClick={() => setIsAngleOpen(true)}
+                        >
+                          + Add your own direction (optional)
+                        </button>
+                      ) : (
+                        <label className="lab-field">
+                          <span>Your direction (optional)</span>
+                          <textarea
+                            rows={3}
+                            placeholder={
+                              selectedMode === "A"
+                                ? "How should the existing video be re-cut, paced, or remixed?"
+                                : "Describe the ad angle or product story to generate..."
+                            }
+                            value={promptText}
+                            onChange={(e) => setPromptText(e.target.value)}
+                          />
+                        </label>
+                      ))}
+
+                    {selectedMode === "C" && (
+                      <p className="lab-note">
+                        No upload required — generates concepts, checks uniqueness &amp;
+                        builds scenes, edits, music &amp; transitions end-to-end.
+                      </p>
+                    )}
+                    {selectedMode === "B" && (
+                      <p className="lab-note">
+                        Next: the Creative Director writes your script, then you read it on
+                        the teleprompter while recording.
+                      </p>
+                    )}
+
+                    {dbErrorMsg && (
+                      <p className="lab-note is-warning" role="alert">
+                        {dbErrorMsg}
+                      </p>
+                    )}
+
+                    <div className="lab-actions">
+                      <button
+                        type="submit"
+                        className="lab-btn-primary"
+                        disabled={
+                          selectedMode === "B"
+                            ? isRunning
+                            : !canSubmit
+                        }
+                      >
+                        {isRunning
+                          ? "Running pipeline..."
+                          : selectedMode === "B"
+                          ? "Continue to script →"
+                          : `Run ${currentModeObj.code} →`}
+                      </button>
+                      <button type="button" className="lab-btn-secondary" onClick={handleSaveDraft}>
+                        {draftSavedAt ? "Saved ✓" : "Save Draft"}
+                      </button>
                     </div>
-                  )}
+                    {selectedMode === "A" && !uploadedFile && (
+                      <p className="lab-footnote">Upload a source video to enable the run.</p>
+                    )}
+                  </form>
                 </>
               )}
 
-              <div className="upload-fields-two upload-field-spaced">
-                <label className="upload-field">
-                  <span>Brand</span>
-                  <input
-                    type="text"
-                    placeholder="FLOW"
-                    value={brandName}
-                    onChange={(e) => setBrandName(e.target.value)}
-                  />
-                </label>
-
-                <label className="upload-field">
-                  <span>Product</span>
-                  <input
-                    type="text"
-                    placeholder="Product or offer name"
-                    value={productName}
-                    onChange={(e) => setProductName(e.target.value)}
-                  />
-                </label>
-              </div>
-
-              <div className="upload-field upload-field-spaced">
-                <span>Objective</span>
-                <select
-                  value={objective}
-                  onChange={(e) => setObjective(e.target.value)}
-                >
-                  {OBJECTIVE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="upload-field upload-field-spaced">
-                <span>Target Audience</span>
-                <div className="collapsible-picker-box">
-                  <button
-                    type="button"
-                    className="collapsible-picker-trigger"
-                    onClick={() => setIsAudienceOpen((prev) => !prev)}
-                    aria-expanded={isAudienceOpen}
-                  >
-                    <span className="collapsible-picker-summary">
-                      {audienceText}
-                    </span>
-                    {isAudienceOpen && (
-                      <span className="collapsible-picker-action">Hide</span>
-                    )}
-                  </button>
-
-                  {isAudienceOpen && (
-                    <div className="collapsible-picker-body">
-                      <div
-                        className="tag-selector-grid"
-                        role="group"
-                        aria-label="Audience"
-                      >
-                        {AUDIENCE_OPTIONS.map((item) => {
-                          const isSelected = selectedAudiences.includes(item);
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              className={`selection-tag-chip ${
-                                isSelected ? "is-selected" : ""
-                              }`}
-                              onClick={() =>
-                                toggleMultiOption(item, setSelectedAudiences)
-                              }
-                            >
-                              {item}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {selectedAudiences.includes("Custom") && (
-                        <input
-                          type="text"
-                          className="custom-tag-input"
-                          placeholder="Custom audience..."
-                          value={customAudience}
-                          onChange={(e) => setCustomAudience(e.target.value)}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="upload-field upload-field-spaced">
-                <span>Domain</span>
-                <div className="collapsible-picker-box">
-                  <button
-                    type="button"
-                    className="collapsible-picker-trigger"
-                    onClick={() => setIsDomainOpen((prev) => !prev)}
-                    aria-expanded={isDomainOpen}
-                  >
-                    <span className="collapsible-picker-summary">
-                      {domainText}
-                    </span>
-                    {isDomainOpen && (
-                      <span className="collapsible-picker-action">Hide</span>
-                    )}
-                  </button>
-
-                  {isDomainOpen && (
-                    <div className="collapsible-picker-body">
-                      <div
-                        className="tag-selector-grid"
-                        role="group"
-                        aria-label="Domain"
-                      >
-                        {DOMAIN_OPTIONS.map((item) => {
-                          const isSelected = selectedDomains.includes(item);
-                          return (
-                            <button
-                              key={item}
-                              type="button"
-                              className={`selection-tag-chip ${
-                                isSelected ? "is-selected" : ""
-                              }`}
-                              onClick={() =>
-                                toggleMultiOption(item, setSelectedDomains)
-                              }
-                            >
-                              {item}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      {selectedDomains.includes("Custom") && (
-                        <input
-                          type="text"
-                          className="custom-tag-input"
-                          placeholder="Custom content domain..."
-                          value={customDomain}
-                          onChange={(e) => setCustomDomain(e.target.value)}
-                        />
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="upload-fields-two upload-field-spaced">
-                <label className="upload-field">
-                  <span>Format</span>
-                  <select
-                    value={aspectRatio}
-                    onChange={(e) => setAspectRatio(e.target.value)}
-                  >
-                    <option value="9:16">9:16</option>
-                    <option value="16:9">16:9</option>
-                    <option value="1:1">1:1</option>
-                  </select>
-                </label>
-
-                <div className="upload-field">
-                  <span>Length</span>
-                  <select
-                    value={lengthOption}
-                    onChange={(e) => setLengthOption(e.target.value)}
-                  >
-                    {LENGTH_OPTIONS.map((opt) => {
-                      const locked = opt.topPlanOnly && !access.isPro;
-                      return (
-                        <option key={opt.id} value={opt.id} disabled={locked}>
-                          {locked ? `🔒 ${opt.label} (Team plan)` : opt.label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                  {!access.isPro && (
-                    <Link to="/prices" className="upload-field-hint">
-                      🔒 30-60 s videos come with the Team plan
-                    </Link>
-                  )}
-                </div>
-              </div>
-
-              {selectedIdea && (
-                <div className="upload-idea-card">
-                  <span className="upload-idea-kicker">Your idea for today</span>
-                  <strong>{selectedIdea.title}</strong>
-                  <p>{selectedIdea.hook_spoken}</p>
-                  <span className="upload-idea-meta">
-                    Tone: {tone} (from your answers)
-                  </span>
-                </div>
-              )}
-
-              {!isAngleOpen && !promptText.trim() ? (
-                <button
-                  type="button"
-                  className="upload-add-angle"
-                  onClick={() => setIsAngleOpen(true)}
-                >
-                  + Add your own direction (optional)
-                </button>
-              ) : (
-              <label className="upload-field">
-                <span>Your direction (optional)</span>
-                <textarea
-                  rows={3}
-                  placeholder={
-                    selectedMode === "A"
-                      ? "How should the existing video be re-cut, paced, or remixed?"
-                      : selectedMode === "B"
-                      ? "Key talking points or angle to speak on camera..."
-                      : "Describe the ad angle or product story to generate..."
+              {activeView === "script" && isTeleprompterOpen && (
+                <Teleprompter
+                  script={generatedScript}
+                  aspectRatio={aspectRatio}
+                  targetSeconds={
+                    Number(String(lengthOption).split("-").pop()) || 30
                   }
-                  value={promptText}
-                  onChange={(e) => setPromptText(e.target.value)}
+                  brand={brandName}
+                  product={productName}
+                  tone={tone}
+                  lang={profile?.voice?.language || ""}
+                  scriptError={scriptError}
+                  isRegenerating={isGeneratingScript}
+                  draftSaved={Boolean(draftSavedAt)}
+                  onScriptChange={setGeneratedScript}
+                  onRegenerate={handleGenerateModeBScript}
+                  onSaveDraft={handleSaveDraft}
+                  onClose={() => setIsTeleprompterOpen(false)}
+                  onRecorded={(file) => {
+                    handleFileSelect(file);
+                    setIsTeleprompterOpen(false);
+                  }}
                 />
-              </label>
               )}
 
-              {selectedMode === "B" && (
-                <div className="mode-b-flow-box">
-                  <div className="mode-b-step-bar">
-                    <span className="mode-b-step-pill">
-                      1. Creative Director Script
-                    </span>
+              {activeView === "script" && !isTeleprompterOpen && (
+                <form className="lab-script-step" onSubmit={handleRunPrototype}>
+                  <div className="lab-brief-bar">
                     <button
                       type="button"
-                      className="upload-btn-secondary"
-                      onClick={handleGenerateModeBScript}
-                      disabled={isGeneratingScript || isRunning}
+                      className="lab-back"
+                      onClick={() => setActiveView("editor")}
                     >
-                      {isGeneratingScript
-                        ? "Writing..."
-                        : generatedScript
-                        ? "Rewrite ↻"
-                        : "Write my script →"}
+                      ← Edit brief
                     </button>
+                    <span>
+                      {brandName.trim() || "FLOW"} · {productName.trim() || domainText} ·{" "}
+                      {objective} · {aspectRatio} · {LENGTH_OPTIONS.find((o) => o.id === lengthOption)?.label} · {tone}
+                    </span>
                   </div>
 
-                  {scriptError && (
-                    <p className="upload-script-error" role="alert">
-                      {scriptError}{" "}
-                      {!selectedIdea && <Link to="/profile_summary">See today's ideas →</Link>}
-                    </p>
-                  )}
-
-                  {scriptData && (
-                    <div className="upload-script-meta">
-                      <p>
-                        <strong>{scriptData.estimated_seconds}s</strong> •{" "}
-                        {scriptData.brief?.objective} • hook score{" "}
-                        <strong>{scriptData.checks.hook_score}</strong>
-                      </p>
-                      <ol className="upload-script-hooks">
-                        {scriptData.hooks.map((h, k) => (
-                          <li
-                            key={h.spoken}
-                            className={k === scriptData.chosen_hook ? "is-chosen" : ""}
-                          >
-                            <span>{h.score}</span> {h.spoken}
-                            <em> — on screen: {h.on_screen}</em>
-                          </li>
-                        ))}
-                      </ol>
-                      <ul className="upload-script-beats">
-                        {scriptData.beats.map((b, k) => (
-                          <li key={k}>
-                            <span className="upload-beat-time">
-                              {b.start}-{b.end}s
-                            </span>
-                            <span className="upload-beat-section">{b.section}</span>
-                            {b.on_screen && (
-                              <span className="upload-beat-card">{b.on_screen}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                      {scriptData.checks.beat_flags.length > 0 && (
-                        <details className="upload-script-flags">
-                          <summary>
-                            {scriptData.checks.beat_flags.length} notes to check
-                          </summary>
-                          <ul>
-                            {scriptData.checks.beat_flags.map((f) => (
-                              <li key={f}>{f}</li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
+                  <div className="lab-step-cols">
+                  <section className="lab-card">
+                    <div className="lab-card-head">
+                      <span className="lab-step-num">1</span>
+                      <div>
+                        <h2>Creative Director Script</h2>
+                        <p>Give a direction (optional), let AI write it, then edit freely.</p>
+                      </div>
                     </div>
-                  )}
 
-                  {generatedScript && (
-                    <>
+                    {selectedIdea && (
+                      <div className="lab-idea">
+                        <span className="lab-kicker">Your idea for today</span>
+                        <strong>{selectedIdea.title}</strong>
+                        <p>{selectedIdea.hook_spoken}</p>
+                      </div>
+                    )}
+
+                    <label className="lab-field">
+                      <span>Your direction (optional)</span>
                       <textarea
-                        className="upload-script-editor"
-                        rows={4}
+                        rows={3}
+                        placeholder="Key talking points or angle to speak on camera..."
+                        value={promptText}
+                        onChange={(e) => setPromptText(e.target.value)}
+                      />
+                    </label>
+
+                    <div className="lab-actions is-left">
+                      <button
+                        type="button"
+                        className="lab-btn-secondary is-accent"
+                        onClick={handleGenerateModeBScript}
+                        disabled={isGeneratingScript || isRunning}
+                      >
+                        {isGeneratingScript
+                          ? "Writing..."
+                          : generatedScript
+                          ? "Rewrite script ↻"
+                          : "Write my script →"}
+                      </button>
+                    </div>
+
+                    {scriptError && (
+                      <p className="lab-note is-warning" role="alert">
+                        {scriptError}{" "}
+                        {!selectedIdea && (
+                          <Link to="/profile_summary">See today's ideas →</Link>
+                        )}
+                      </p>
+                    )}
+
+                    {scriptData && (
+                      <div className="upload-script-meta">
+                        <p>
+                          <strong>{scriptData.estimated_seconds}s</strong> •{" "}
+                          {scriptData.brief?.objective} • hook score{" "}
+                          <strong>{scriptData.checks.hook_score}</strong>
+                        </p>
+                        <ol className="upload-script-hooks">
+                          {scriptData.hooks.map((h, k) => (
+                            <li
+                              key={h.spoken}
+                              className={k === scriptData.chosen_hook ? "is-chosen" : ""}
+                            >
+                              <span>{h.score}</span> {h.spoken}
+                              <em> — on screen: {h.on_screen}</em>
+                            </li>
+                          ))}
+                        </ol>
+                        <ul className="upload-script-beats">
+                          {scriptData.beats.map((b, k) => (
+                            <li key={k}>
+                              <span className="upload-beat-time">
+                                {b.start}-{b.end}s
+                              </span>
+                              <span className="upload-beat-section">{b.section}</span>
+                              {b.on_screen && (
+                                <span className="upload-beat-card">{b.on_screen}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                        {scriptData.checks.beat_flags.length > 0 && (
+                          <details className="upload-script-flags">
+                            <summary>
+                              {scriptData.checks.beat_flags.length} notes to check
+                            </summary>
+                            <ul>
+                              {scriptData.checks.beat_flags.map((f) => (
+                                <li key={f}>{f}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    )}
+
+                    <label className="lab-field">
+                      <span>Script (one line per breath)</span>
+                      <textarea
+                        className="lab-script-editor"
+                        rows={7}
+                        placeholder="Your script appears here — or type / paste your own lines to read on camera."
                         value={generatedScript}
                         onChange={(e) => setGeneratedScript(e.target.value)}
                       />
+                    </label>
+                  </section>
 
-                      <div className="mode-b-step-bar is-second">
-                        <span className="mode-b-step-pill">
-                          2. Video Reading Script
-                        </span>
+                  <section className={`lab-card ${generatedScript.trim() ? "" : "is-locked"}`}>
+                    <div className="lab-card-head">
+                      <span className="lab-step-num">2</span>
+                      <div>
+                        <h2>Record with the teleprompter</h2>
+                        <p>
+                          Read your script on screen while the camera records — or upload a
+                          take you filmed elsewhere.
+                        </p>
                       </div>
+                    </div>
 
-                      <div
-                        className={`upload-dropzone ${
-                          isDragging ? "is-dragging" : ""
-                        } ${uploadedFile ? "has-file" : ""}`}
-                        onDragOver={(e) => {
-                          e.preventDefault();
-                          setIsDragging(true);
-                        }}
-                        onDragLeave={() => setIsDragging(false)}
-                        onDrop={handleDrop}
-                        onClick={() => fileInputRef.current?.click()}
-                      >
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept={currentModeObj.accept}
-                          className="upload-file-input"
-                          onChange={(e) => handleFileSelect(e.target.files?.[0])}
-                        />
-                        {uploadedFile ? (
-                          <div className="upload-file-meta">
-                            <span className="upload-file-badge">RECORDED</span>
-                            <strong>{uploadedFile.name}</strong>
-                          </div>
-                        ) : (
-                          <div className="upload-dropzone-empty">
-                            <span className="upload-drop-icon">🎥</span>
-                            <strong>Upload video reading script</strong>
-                          </div>
-                        )}
-                      </div>
+                    <button
+                      type="button"
+                      className="lab-teleprompter-btn"
+                      onClick={() => {
+                        setIsTeleprompterOpen(true);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
+                      disabled={isRunning || !generatedScript.trim()}
+                    >
+                      <span className="lab-tp-icon" aria-hidden="true">●</span>
+                      <span>
+                        <strong>
+                          {uploadedFile ? "Record a new take" : "Open teleprompter & record"}
+                        </strong>
+                        <small>
+                          {generatedScript.trim()
+                            ? "Studio · camera, live script & AI assistant"
+                            : "Write or paste a script first"}
+                        </small>
+                      </span>
+                    </button>
 
-                      {previewUrl && uploadedFile?.type.startsWith("video/") && (
-                        <div className="upload-media-preview">
-                          <video src={previewUrl} controls muted playsInline />
-                        </div>
+                    <div
+                      className={`lab-dropzone is-compact ${isDragging ? "is-dragging" : ""} ${
+                        uploadedFile ? "has-file" : ""
+                      }`}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) =>
+                        (e.key === "Enter" || e.key === " ") && fileInputRef.current?.click()
+                      }
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={handleDrop}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept={currentModeObj.accept}
+                        className="upload-file-input"
+                        onChange={(e) => handleFileSelect(e.target.files?.[0])}
+                      />
+                      {uploadedFile ? (
+                        <>
+                          <strong>✓ {uploadedFile.name}</strong>
+                          <small>Take ready · click to replace</small>
+                        </>
+                      ) : (
+                        <>
+                          <strong>⇪ Or upload a video of you reading the script</strong>
+                          <small>MP4, MOV or WEBM</small>
+                        </>
                       )}
-                    </>
+                    </div>
+
+                    {previewUrl && uploadedFile?.type.startsWith("video/") && (
+                      <div className="lab-preview">
+                        <video src={previewUrl} controls playsInline />
+                      </div>
+                    )}
+                  </section>
+                  </div>
+
+                  {dbErrorMsg && (
+                    <p className="lab-note is-warning" role="alert">
+                      {dbErrorMsg}
+                    </p>
                   )}
-                </div>
-              )}
 
-              {selectedMode === "C" && (
-                <div className="mode-c-notice">
-                  No upload required — generates concepts, checks uniqueness &amp;
-                  builds scenes, edits, music &amp; transitions end-to-end.
-                </div>
+                  <div className="lab-actions">
+                    <button type="submit" className="lab-btn-primary" disabled={!canSubmit}>
+                      {isRunning ? "Running pipeline..." : "Run Mode B →"}
+                    </button>
+                    <button type="button" className="lab-btn-secondary" onClick={handleSaveDraft}>
+                      {draftSavedAt ? "Saved ✓" : "Save Draft"}
+                    </button>
+                  </div>
+                  {!canSubmit && !isRunning && (
+                    <p className="lab-footnote">
+                      {!generatedScript.trim()
+                        ? "Write or paste a script, then record or upload your take."
+                        : "Record or upload your take to run Mode B."}
+                    </p>
+                  )}
+                </form>
               )}
+            </div>
 
-              {dbErrorMsg && (
-                <div className="mode-c-notice" role="alert">
-                  {dbErrorMsg}
-                </div>
-              )}
-
-              <div className="upload-submit-row">
-                <button
-                  type="submit"
-                  className="upload-btn-primary full-width"
-                  disabled={!canSubmit}
-                >
-                  {isRunning
-                    ? "Running Pipeline..."
-                    : `Run ${currentModeObj.code} →`}
-                </button>
-              </div>
-            </form>
-          </>
+          </div>
         )}
+
       </div>
     </main>
   );
