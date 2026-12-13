@@ -157,6 +157,8 @@ async function runJob(id, { env, profile, captions, notes }) {
     logJob(id, "prep started on Modal");
     await modalStage(id, "prep", lang);
     if (!fs.existsSync(path.join(jobDir(id), "work", "cutlist.json"))) throw new Error("prep finished without a cut list (see modal-prep.log)");
+    const cut = readJson(path.join(jobDir(id), "work", "cutlist.json"), {});
+    if (!(cut.segments || []).length) throw new Error("none of the script's lines were heard in the recording; check the sound and that it is the right script");
 
     writeJob(id, { status: "plan", step: "Planning the edit" });
     const by = await writePlan(id, { env, script, profile, captions, notes });

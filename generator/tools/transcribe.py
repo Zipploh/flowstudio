@@ -47,14 +47,25 @@ def main():
     model = WhisperModel(a.model, device="cpu", compute_type="int8")
     # vad_filter is off on purpose: it would hide the pauses cutlist.py needs to see,
     # and it can swallow a quiet first word.
-    segments, info = model.transcribe(audio, language=a.language, word_timestamps=True,
-                                      initial_prompt=prompt, vad_filter=False,
-                                      condition_on_previous_text=False)
-    words = []
-    for s in segments:
-        for w in s.words or []:
-            words.append({"text": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3),
-                          "p": round(w.probability, 3)})
+    def run(**kw):
+        segments, info = model.transcribe(audio, language=a.language, word_timestamps=True,
+                                          condition_on_previous_text=False, **kw)
+        out = [{"text": w.word.strip(), "start": round(w.start, 3), "end": round(w.end, 3),
+                "p": round(w.probability, 3)} for s in segments for w in (s.words or [])]
+        return out, info
+
+    words, info = run(initial_prompt=prompt, vad_filter=False)
+    # Whisper sometimes hallucinates a stock line ("Thank you for watching!") over a whole
+    # take. When far fewer words come back than the script has, try again without the
+    # prompt, then with VAD (timestamps stay in the original timeline), and keep the best.
+    expected = len(prompt.split()) if prompt else 0
+    for kw in ({"initial_prompt": None, "vad_filter": False}, {"initial_prompt": prompt, "vad_filter": True}):
+        if not expected or len(words) >= 0.5 * expected:
+            break
+        print(f"transcribe: only {len(words)} of ~{expected} words, retrying ({kw})", file=sys.stderr)
+        again, info2 = run(**kw)
+        if len(again) > len(words):
+            words, info = again, info2
     json.dump(words, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print(f"transcribe: {len(words)} words, language {info.language}, {info.duration:.1f} s -> {a.out}", file=sys.stderr)
 
