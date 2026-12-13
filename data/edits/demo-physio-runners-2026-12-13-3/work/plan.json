@@ -25,18 +25,27 @@
           "a": "+km",
           "aLabel": "distance",
           "b": "+speed",
-          "bLabel": "speed"
+          "bLabel": "pace"
         },
         "lead": 0.6
       }
     },
     {
       "beat": 3,
-      "layout": "punch"
+      "layout": "card-top",
+      "graphic": {
+        "id": "r09-cause-effect",
+        "props": {
+          "cause": "Calves overloaded",
+          "effect": "Shins pay"
+        },
+        "lead": 0.9
+      }
     },
     {
       "beat": 4,
-      "layout": "face"
+      "layout": "punch",
+      "headline": false
     },
     {
       "beat": 5,
@@ -82,13 +91,13 @@
       "beat": 8,
       "layout": "card-top",
       "graphic": {
-        "id": "q05-number-label-row",
+        "id": "q09-week-stamp",
         "props": {
+          "kicker": "I'VE RUN",
           "num": "6",
-          "label": "marathons",
-          "sub": "I've run"
+          "label": "marathons"
         },
-        "lead": 0.6
+        "lead": 0.0
       }
     },
     {

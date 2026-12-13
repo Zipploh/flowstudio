@@ -216,5 +216,38 @@
         "seconds": 0.1
       }
     ]
+  },
+  {
+    "stage": "render",
+    "seconds": 77.4,
+    "cpu": 8,
+    "memory_gib": 8,
+    "steps": [
+      {
+        "cmd": "node generator/tools/build_edit.mjs data/edits/demo-physio-runners-2026-12-13-3",
+        "code": 0,
+        "seconds": 0.2
+      },
+      {
+        "cmd": "hyperframes check --json",
+        "code": 0,
+        "seconds": 17.5
+      },
+      {
+        "cmd": "hyperframes render --quality looks -o ../output/render.mp4",
+        "code": 0,
+        "seconds": 40.0
+      },
+      {
+        "cmd": "python generator/tools/finish.py data/edits/demo-physio-runners-2026-12-13-3 --language en",
+        "code": 0,
+        "seconds": 16.8
+      },
+      {
+        "cmd": "python generator/tools/verify_cut.py data/edits/demo-physio-runners-2026-12-13-3",
+        "code": 1,
+        "seconds": 0.1
+      }
+    ]
   }
 ]

@@ -48,7 +48,7 @@
       {
         "id": "v4",
         "beat": 3,
-        "layout": "punch",
+        "layout": "card-top",
         "file": "work/talking-head.mp4",
         "start": 5.8,
         "end": 7.4,
@@ -58,7 +58,7 @@
       {
         "id": "v5",
         "beat": 4,
-        "layout": "face",
+        "layout": "punch",
         "file": "work/talking-head.mp4",
         "start": 7.4,
         "end": 8.733,
@@ -178,11 +178,23 @@
           "a": "+km",
           "aLabel": "distance",
           "b": "+speed",
-          "bLabel": "speed"
+          "bLabel": "pace"
         }
       },
       {
         "id": "g1",
+        "beat": 3,
+        "template": "r09-cause-effect",
+        "layout": "card-top",
+        "start": 5.8,
+        "end": 7.4,
+        "props": {
+          "cause": "Calves overloaded",
+          "effect": "Shins pay"
+        }
+      },
+      {
+        "id": "g2",
         "beat": 5,
         "template": "q03-one-big-digit",
         "layout": "card-top",
@@ -195,7 +207,7 @@
         }
       },
       {
-        "id": "g2",
+        "id": "g3",
         "beat": 6,
         "template": "q02-times-per",
         "layout": "card-top",
@@ -209,7 +221,7 @@
         }
       },
       {
-        "id": "g3",
+        "id": "g4",
         "beat": 7,
         "template": "o05-versus",
         "layout": "graphic",
@@ -222,16 +234,16 @@
         }
       },
       {
-        "id": "g4",
+        "id": "g5",
         "beat": 8,
-        "template": "q05-number-label-row",
+        "template": "q09-week-stamp",
         "layout": "card-top",
         "start": 16.233,
         "end": 18.633,
         "props": {
+          "kicker": "I'VE RUN",
           "num": "6",
-          "label": "marathons",
-          "sub": "I've run"
+          "label": "marathons"
         }
       }
     ],
@@ -254,22 +266,6 @@
       },
       {
         "id": "h2",
-        "beat": 3,
-        "text": "Calves: not ready",
-        "emphasis": "Calves",
-        "start": 5.8,
-        "end": 7.4
-      },
-      {
-        "id": "h3",
-        "beat": 4,
-        "text": "Shins pay",
-        "emphasis": "Shins",
-        "start": 7.4,
-        "end": 8.733
-      },
-      {
-        "id": "h4",
         "beat": 9,
         "text": "Book a call",
         "emphasis": "call",
@@ -277,7 +273,7 @@
         "end": 19.7
       },
       {
-        "id": "h5",
+        "id": "h3",
         "beat": 10,
         "text": "Never the SHINS",
         "emphasis": "SHINS",
