@@ -15,7 +15,8 @@
 // plan.json
 // {
 //   "theme":    { "colour": "flow", "bg": "glow", "card": "lifted", "fonts": "grotesk" },   // motion-library style names
-//   "captions": "headline" | "words" | "both" | "none",       // headline = the script's on-screen cards
+//   "captions": "headline" | "words" | "both" | "none",
+//   "headline_style": "clean" | "pill" | "box", "headline_size": 96,   // headline card look (default clean, 96 px)       // headline = the script's on-screen cards
 //   "music":    { "file": "input/music/x.mp3", "volume": 0.12, "start": 0 } | null,
 //   "beats": [
 //     { "beat": 0, "layout": "face" | "punch" | "card-top" | "graphic" | "broll",
@@ -49,6 +50,9 @@ const plan = readJson('work/plan.json');
 const script = JSON.parse(fs.readFileSync(path.resolve(ROOT, cut.script), 'utf8'));
 const theme = Object.assign({ colour: 'flow', bg: 'glow', card: 'lifted', fonts: 'grotesk' }, plan.theme || {});
 const captions = plan.captions || 'headline';
+// headline card look: clean (big, no box, outlined; default) | pill (key word on an accent pill) | box (dark box)
+const hlStyle = ['clean', 'pill', 'box'].includes(plan.headline_style) ? plan.headline_style : 'clean';
+const hlSize = Number(plan.headline_size) || 96;
 const fps = cut.fps || 30;
 const total = r3(cut.duration);
 const problems = [];
@@ -158,7 +162,7 @@ for (const b of beatsTimed) {
   const wantHeadline = pb.headline ?? !(layout === 'card-top' || layout === 'graphic');
   if (wantHeadline && b.on_screen && (captions === 'headline' || captions === 'both')) {
     const id = `h${hi++}`;
-    els.push(`<div id="${id}" class="clip headline" data-start="${start}" data-duration="${dur}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:8;"><div class="hl-box"><span class="hl-text">${emphasise(b.on_screen, b.emphasis)}</span></div></div>`);
+    els.push(`<div id="${id}" class="clip headline" data-start="${start}" data-duration="${dur}" data-track-index="3" style="position:absolute;left:0;top:0;width:${W}px;height:${H}px;z-index:8;"><div class="hl-box" data-style="${hlStyle}"><span class="hl-text">${emphasise(b.on_screen, b.emphasis)}</span></div></div>`);
     scripts.push(`tl.fromTo('#${id} .hl-box', { opacity: 0, scale: 0.86, y: 30 }, { opacity: 1, scale: 1, y: 0, duration: 0.28, ease: 'back.out(2)' }, ${r3(start + 0.05)});`);
     timeline.tracks.headlines.push({ id, beat: b.beat, text: b.on_screen, emphasis: b.emphasis, start, end: r3(start + dur) });
   }
@@ -226,10 +230,15 @@ const html = `<!doctype html>
   .vertical .mg-card { top: 290px; }
   .vertical.face .mg-card { bottom: 1000px; }
   .headline { pointer-events: none; }
-  .hl-box { position: absolute; left: 120px; right: 192px; top: 330px; display: flex; justify-content: center; }
-  .hl-text { display: inline-block; max-width: 768px; box-sizing: border-box; text-align: center; padding: 18px 30px; border-radius: 22px;
-    background: rgba(8, 10, 9, 0.78); color: #fff; font: 800 68px/1.05 '${fh}', sans-serif; letter-spacing: -0.01em; }
+  /* headline cards, centred (Reels buttons sit lower right, the top band is clear on both sides) */
+  .hl-box { position: absolute; left: 90px; right: 90px; top: 300px; display: flex; justify-content: center; text-align: center; }
+  .hl-text { display: inline-block; max-width: 900px; box-sizing: border-box; text-align: center; color: #fff; font: 800 ${hlSize}px/1.02 '${fh}', sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
   .hl-text .em { color: var(--accent); }
+  .hl-box[data-style="box"] .hl-text { padding: 20px 34px; border-radius: 24px; background: rgba(8, 10, 9, 0.80); }
+  .hl-box[data-style="clean"] .hl-text { paint-order: stroke fill; -webkit-text-stroke: 10px rgba(0,0,0,.85); text-shadow: 0 6px 24px rgba(0,0,0,.55); }
+  .hl-box[data-style="pill"] .hl-text .em { color: var(--on-accent); background: var(--accent); padding: 0 .18em; border-radius: .16em; -webkit-box-decoration-break: clone; }
+  .hl-box[data-style="pill"] .hl-text { paint-order: stroke fill; -webkit-text-stroke: 8px rgba(0,0,0,.8); text-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  .hl-box[data-style="pill"] .hl-text .em { -webkit-text-stroke: 0; text-shadow: none; }
   .cap-line { position: absolute; left: 120px; right: 192px; top: 1130px; text-align: center; color: #fff;
     font: 800 64px/1.1 '${fh}', sans-serif; text-shadow: 0 4px 18px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9); }
 </style>

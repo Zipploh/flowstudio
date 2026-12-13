@@ -69,10 +69,10 @@
       "section": "hook",
       "start": 1.82,
       "end": 3.27,
-      "spoken": "Your training week is.",
-      "on_screen": "Your training WEEK",
+      "spoken": "Your training split is.",
+      "on_screen": "Your training SPLIT",
       "shot": "Holds up a phone with a training calendar (personal data hidden)",
-      "emphasis": "WEEK"
+      "emphasis": "SPLIT"
     },
     {
       "section": "stake",
@@ -141,10 +141,10 @@
       "section": "cta",
       "start": 22.18,
       "end": 23.27,
-      "spoken": "Book an assessment.",
-      "on_screen": "Book an assessment",
+      "spoken": "Book a call with us.",
+      "on_screen": "Book a call",
       "shot": "Nods at camera",
-      "emphasis": "assessment"
+      "emphasis": "call"
     },
     {
       "section": "loop",

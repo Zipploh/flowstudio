@@ -1,0 +1,118 @@
+{
+  "final": "output/final.mp4",
+  "problems": [],
+  "notes": [],
+  "duration": 21.6,
+  "loudness": {
+    "whole": {
+      "lufs": -14.6,
+      "true_peak": -0.7
+    },
+    "hook_0_3s": {
+      "lufs": -13.8,
+      "true_peak": -0.7
+    },
+    "end_3s": {
+      "lufs": -14.2,
+      "true_peak": -0.8
+    }
+  },
+  "words": [
+    {
+      "beat": 0,
+      "spoken": "Your shins aren't the problem.",
+      "heard": 1.0
+    },
+    {
+      "beat": 1,
+      "spoken": "Your training split is.",
+      "heard": 1.0
+    },
+    {
+      "beat": 2,
+      "spoken": "Distance and speed, both up in 1 week.",
+      "heard": 0.88
+    },
+    {
+      "beat": 3,
+      "spoken": "Your calves can't take that load yet.",
+      "heard": 1.0
+    },
+    {
+      "beat": 4,
+      "spoken": "So your shins take it instead.",
+      "heard": 1.0
+    },
+    {
+      "beat": 5,
+      "spoken": "Change 1 thing per week. Distance or speed.",
+      "heard": 1.0
+    },
+    {
+      "beat": 6,
+      "spoken": "And train your calves 2 times a week.",
+      "heard": 1.0
+    },
+    {
+      "beat": 7,
+      "spoken": "Load, not rest. Then add the km.",
+      "heard": 1.0
+    },
+    {
+      "beat": 8,
+      "spoken": "I've run 6 marathons. Let's watch you run.",
+      "heard": 1.0
+    },
+    {
+      "beat": 9,
+      "spoken": "Book a call with us.",
+      "heard": 1.0
+    },
+    {
+      "beat": 10,
+      "spoken": "Your shins were never the problem.",
+      "heard": 1.0
+    }
+  ],
+  "frames": {
+    "contact_sheet": "output/checks/contact-1fps.jpg",
+    "entrances": [
+      "output/checks/enter-000.00.jpg",
+      "output/checks/enter-001.93.jpg",
+      "output/checks/enter-003.20.jpg",
+      "output/checks/enter-005.80.jpg",
+      "output/checks/enter-007.40.jpg",
+      "output/checks/enter-008.73.jpg",
+      "output/checks/enter-011.70.jpg",
+      "output/checks/enter-013.90.jpg",
+      "output/checks/enter-016.23.jpg",
+      "output/checks/enter-018.63.jpg",
+      "output/checks/enter-019.70.jpg"
+    ]
+  },
+  "final_review": {
+    "status": "revise",
+    "average": 7.12,
+    "failures": [
+      "critic verdict: revise",
+      "hard failure: beat 7 (16.7-19.3 s): full-screen 'Load > rest' card is mostly empty: one small line and a tiny kicker in a tall dark card, and the line types in word by word, so the first frame shows only 'Load >'. Fix: scale the text to fill the card (or use card-top with the face), show the whole line from frame 1.",
+      "readability 6 < 8",
+      "on_the_word 7 < 8",
+      "motion_causality 6 < 8",
+      "pace 7 < 8",
+      "restraint 7 < 8",
+      "average 7.12 < 8.5"
+    ],
+    "notes": [
+      "beat 7 (16.7 s): half-empty card, ~60 px line in a 1000 px card, kicker 'THE FIX' is about 10 px and unreadable. Fix: drop the kicker, make 'Load > rest' 3x larger, fully present on frame 1.",
+      "beat 2 (3.3 s): kicker 'SAME WEEK' is about 10 px, unreadable at arm's length; the quote text 'Distance / Speed' is small and the arrow on Speed builds in late, so frame 1 is incomplete. Fix: drop the kicker, enlarge, show both arrows on frame 1.",
+      "beat 5 (10.9 s): '1 change per week' card has a particle ring on entry, decorative, and the caption is small; the card fills only the top 30% with the face under it. Fix: no ring, larger caption.",
+      "beat 8 (19.3 s): '6' starburst ring pops in as decoration and the 'marathons run' caption is small; the face sits in a mid-size box, ok but not centred in the upper third. Fix: static number, larger label.",
+      "beat 4 (8.7 s): 'Shins pay' caption fades in over the hair and starts dim (not fully in on first frame); at 8.7 it overlaps the top of the head. Fix: place caption higher and make it fully opaque from frame 1.",
+      "beat 6 (13.8 s): '2 times a week' is shown only as a small caption, the one number the viewer should keep has no graphic; pace gap since beats 3-4 and 6 are face-only for ~7 s combined. Fix: add a quick 2x graphic on 'two times'.",
+      "pace: beats 9-10 (22.2-25 s) are two face shots with caption swaps only, about 2.7 s without a visual change; acceptable at the end but still static.",
+      "hook (0 s): 'Not your SHINS' is clear, above the face, face whole and centred; generic and no motion on frame 0, so 8 at most.",
+      "consistency: one green accent, one dark canvas, one caption style across face beats; card style matches flow/flat/lifted. style.md and feedback.md have no rules yet. Founder ad-libs 'training split' and 'Book a call with us' treated as not drift."
+    ]
+  }
+}
